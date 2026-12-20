@@ -1,8 +1,10 @@
 package scraper
 
 import (
+	"encoding/json"
 	"log"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,15 +13,73 @@ import (
 	"github.com/gocolly/colly"
 )
 
+const stereogumUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/115.0.0.0 Safari/537.36"
+
 var stereogumArtistSplitRe = regexp.MustCompile(`\s*(?:,|&)\s*`)
 
-func parseStereogumArtists(title string, labelPrefix string, name string) []string {
+func parseStereogumArtist(title string, labelPrefix string, name string) string {
 	artist := strings.ReplaceAll(title, labelPrefix, "")
 	if i := strings.LastIndex(artist, name); i >= 0 {
 		artist = artist[:i] + artist[i+len(name):]
 	}
-	artist = strings.TrimRight(strings.TrimSpace(artist), " ,:")
-	return stereogumArtistSplitRe.Split(artist, -1)
+	return strings.TrimRight(strings.TrimSpace(artist), " ,:")
+}
+
+func splitStereogumArtists(artist string, fetchTags func() []string) []string {
+	parts := stereogumArtistSplitRe.Split(artist, -1)
+	if len(parts) == 1 {
+		return parts
+	}
+	var tags []string
+	for _, tag := range fetchTags() {
+		tags = append(tags, tagSlug(tag))
+	}
+	for _, part := range parts {
+		if !slices.Contains(tags, tagSlug(part)) {
+			return []string{artist}
+		}
+	}
+	return parts
+}
+
+func parseStereogumTags(nextData string) ([]string, error) {
+	var page struct {
+		Props struct {
+			PageProps struct {
+				Post struct {
+					Tags struct {
+						Nodes []struct {
+							Name string `json:"name"`
+						} `json:"nodes"`
+					} `json:"tags"`
+				} `json:"post"`
+			} `json:"pageProps"`
+		} `json:"props"`
+	}
+	if err := json.Unmarshal([]byte(nextData), &page); err != nil {
+		return nil, err
+	}
+	var tags []string
+	for _, node := range page.Props.PageProps.Post.Tags.Nodes {
+		tags = append(tags, node.Name)
+	}
+	return tags, nil
+}
+
+func fetchStereogumTags(url string) []string {
+	var tags []string
+	c := colly.NewCollector(colly.UserAgent(stereogumUserAgent))
+	c.OnHTML("script#__NEXT_DATA__", func(e *colly.HTMLElement) {
+		var err error
+		if tags, err = parseStereogumTags(e.Text); err != nil {
+			log.Printf("stereogum: parse tags %s: %v", url, err)
+		}
+	})
+	visit(c, "stereogum", url)
+	if len(tags) == 0 {
+		log.Printf("stereogum: no tags found at %s", url)
+	}
+	return tags
 }
 
 func makeStereogumRelease(name string, artistNames []string, link string, publishDate string, releaseType models.ReleaseType) *models.Release {
@@ -57,7 +117,7 @@ func scrapeStereogumCategory(baseURL string, labelPrefix string, releaseType mod
 	pagesFollowed := 0
 
 	c := colly.NewCollector(
-		colly.UserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/115.0.0.0 Safari/537.36"),
+		colly.UserAgent(stereogumUserAgent),
 	)
 
 	c.OnHTML(`[class*="PostCard_stackedWrapper"]`, func(e *colly.HTMLElement) {
@@ -68,7 +128,8 @@ func scrapeStereogumCategory(baseURL string, labelPrefix string, releaseType mod
 		}
 
 		h3Text := e.ChildText(`h3[class*="PostCard_title"]`)
-		artists := parseStereogumArtists(h3Text, labelPrefix, name)
+		artist := parseStereogumArtist(h3Text, labelPrefix, name)
+		artists := splitStereogumArtists(artist, func() []string { return fetchStereogumTags(link) })
 
 		date := strings.TrimSpace(e.ChildText(`[class*="PostCard_dateWrapper"] span`))
 

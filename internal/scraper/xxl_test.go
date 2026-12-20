@@ -22,6 +22,9 @@ func TestParseXXLArtists(t *testing.T) {
 	}{
 		{"Homeboy Sandman and Sonnyjim", []string{"Homeboy Sandman", "Sonnyjim"}},
 		{"Homeboy Sandman and Brand The Builder", []string{"Homeboy Sandman", "Brand The Builder"}},
+		{"Tyler, The Creator", []string{"Tyler, The Creator"}},
+		{"Freddie Gibbs and Tyler, The Creator", []string{"Freddie Gibbs", "Tyler, The Creator"}},
+		{"Bas and The Hics", []string{"Bas", "The Hics"}},
 		{"Star Bandz", []string{"Star Bandz"}},
 		{"Larry June, 2 Chainz and The Alchemist", []string{"Larry June", "2 Chainz", "The Alchemist"}},
 		{"Larry June, 2 Chainz & The Alchemist", []string{"Larry June", "2 Chainz", "The Alchemist"}},

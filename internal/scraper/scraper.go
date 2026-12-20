@@ -5,8 +5,10 @@ import (
 	"log"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/SSinghNet/new-music-agg/internal/models"
 
@@ -19,6 +21,19 @@ func recoverPanic() {
 	if v := recover(); v != nil {
 		log.Printf("scraper: panic: %v\n%s", v, debug.Stack())
 	}
+}
+
+func tagSlug(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+		case unicode.IsSpace(r) || r == '-' || r == '/':
+			b.WriteByte(' ')
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), "-")
 }
 
 func visit(c *colly.Collector, site string, url string) {

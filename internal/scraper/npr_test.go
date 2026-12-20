@@ -49,3 +49,22 @@ func TestParseNPRDescription(t *testing.T) {
 		})
 	}
 }
+
+func TestParseNPRArtists(t *testing.T) {
+	tests := []struct {
+		text string
+		want []string
+	}{
+		{"Mumford & Sons", []string{"Mumford & Sons"}},
+		{"Florence & The Machine", []string{"Florence & The Machine"}},
+		{"Sly & The Family Stone", []string{"Sly & The Family Stone"}},
+		{"Freddie Gibbs & The Alchemist", []string{"Freddie Gibbs", "The Alchemist"}},
+		{"The Avett Brothers & Mike Patton", []string{"The Avett Brothers", "Mike Patton"}},
+		{"Aesop Rock & Blockhead", []string{"Aesop Rock", "Blockhead"}},
+	}
+	for _, tt := range tests {
+		if got := splitNPRArtists(tt.text); !slices.Equal(got, tt.want) {
+			t.Errorf("splitNPRArtists(%q) = %q, want %q", tt.text, got, tt.want)
+		}
+	}
+}

@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/SSinghNet/new-music-agg/internal/models"
 
@@ -38,19 +37,6 @@ func parseNeedleDropTitle(title string) (artist string, name string, ok bool) {
 	return match[1], name, name != ""
 }
 
-func needleDropTagSlug(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(s) {
-		switch {
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			b.WriteRune(r)
-		case unicode.IsSpace(r) || r == '-' || r == '/':
-			b.WriteByte(' ')
-		}
-	}
-	return strings.Join(strings.Fields(b.String()), "-")
-}
-
 func splitNeedleDropArtists(artist string, classes string) []string {
 	var tags []string
 	for _, class := range strings.Fields(classes) {
@@ -61,7 +47,7 @@ func splitNeedleDropArtists(artist string, classes string) []string {
 
 	parts := needleDropArtistSplitRe.Split(artist, -1)
 	for _, part := range parts {
-		if !slices.Contains(tags, needleDropTagSlug(part)) {
+		if !slices.Contains(tags, tagSlug(part)) {
 			return []string{artist}
 		}
 	}

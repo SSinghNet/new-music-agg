@@ -20,13 +20,14 @@ var (
 	nprItemRe  = regexp.MustCompile(`(?i)<li\b[^>]*>`)
 	nprTagRe   = regexp.MustCompile(`<[^>]+>`)
 
-	nprCreditsRe   = regexp.MustCompile(`^(?:Credits|Hosts?:|Audio Producers?:)`)
-	nprBulletRe    = regexp.MustCompile(`^[-–•]\s*`)
-	nprTimestampRe = regexp.MustCompile(`^\(\d+:\d+(?::\d+)?\)\s*`)
-	nprIntroRe     = regexp.MustCompile(`^Intro(?:duction)?(?:\s*&|:)\s+`)
-	nprQuotedRe    = regexp.MustCompile(`^(.+?),\s*['‘’"“](.+)['’"”](?:\s.*)?$`)
-	nprTitleRe     = regexp.MustCompile(`^['‘"“](.+)['’"”](?:\s.*)?$`)
-	nprNoteRe      = regexp.MustCompile(`,?\s*\([^)]+\)\s*$`)
+	nprCreditsRe    = regexp.MustCompile(`^(?:Credits|Hosts?:|Audio Producers?:)`)
+	nprBulletRe     = regexp.MustCompile(`^[-–•]\s*`)
+	nprTimestampRe  = regexp.MustCompile(`^\(\d+:\d+(?::\d+)?\)\s*`)
+	nprIntroRe      = regexp.MustCompile(`^Intro(?:duction)?(?:\s*&|:)\s+`)
+	nprQuotedRe     = regexp.MustCompile(`^(.+?),\s*['‘’"“](.+)['’"”](?:\s.*)?$`)
+	nprTitleRe      = regexp.MustCompile(`^['‘"“](.+)['’"”](?:\s.*)?$`)
+	nprBandSuffixRe = regexp.MustCompile(`(?i)^(?:the\s+.+|sons|co\.?)$`)
+	nprNoteRe       = regexp.MustCompile(`,?\s*\([^)]+\)\s*$`)
 )
 
 type nprEpisode struct {
@@ -93,6 +94,19 @@ func fetchNPREpisodes() ([]nprEpisode, error) {
 	return feed.Episodes, nil
 }
 
+func splitNPRArtists(text string) []string {
+	var artists []string
+	for part := range strings.SplitSeq(text, "&") {
+		part = strings.TrimSpace(part)
+		if len(artists) > 0 && nprBandSuffixRe.MatchString(part) && !strings.EqualFold(part, "The Alchemist") {
+			artists[len(artists)-1] += " & " + part
+			continue
+		}
+		artists = append(artists, part)
+	}
+	return artists
+}
+
 func parseNPRDescription(description string) []*models.Release {
 	text := nprBreakRe.ReplaceAllString(description, "\n")
 	text = nprItemRe.ReplaceAllString(text, "\n• ")
@@ -100,7 +114,7 @@ func parseNPRDescription(description string) []*models.Release {
 
 	var albums []*models.Release
 	add := func(artists, name string) {
-		if r := makeNPRRelease(name, strings.Split(artists, "&")); r != nil {
+		if r := makeNPRRelease(name, splitNPRArtists(artists)); r != nil {
 			albums = append(albums, r)
 		}
 	}
