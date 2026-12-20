@@ -54,6 +54,21 @@ func appendArtist(artists []string, artist string) []string {
 	return append(artists, artist)
 }
 
+func onlyText(e *colly.HTMLElement, site string, selector string) string {
+	var texts []string
+	e.ForEach(selector, func(_ int, match *colly.HTMLElement) {
+		text := strings.TrimSpace(match.Text)
+		if text != "" && !slices.Contains(texts, text) {
+			texts = append(texts, text)
+		}
+	})
+	if len(texts) > 1 {
+		log.Printf("%s: skipped entry with several titles %q", site, texts)
+		return ""
+	}
+	return strings.Join(texts, "")
+}
+
 func visit(c *colly.Collector, site string, url string) {
 	if err := c.Visit(url); err != nil {
 		log.Printf("%s: fetch %s: %v", site, url, err)

@@ -1,8 +1,12 @@
 package scraper
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
+
+	"github.com/SSinghNet/new-music-agg/internal/models"
 )
 
 func TestGetAlbumsOfTheWeek(t *testing.T) {
@@ -68,5 +72,31 @@ func TestParseStereogumTags(t *testing.T) {
 	}
 	if _, err := parseStereogumTags("<html>"); err == nil {
 		t.Error("want error for invalid JSON")
+	}
+}
+
+func TestParseStereogumSkipsHeadlinesWithSeveralTitles(t *testing.T) {
+	card := func(headline string) string {
+		return `<div class="PostCard_stackedWrapper__x"><a class="PostCard_titleLink__x" href="/1"></a><h3 class="PostCard_title__x">` +
+			headline + `</h3><div class="PostCard_dateWrapper__x"><span>May 19, 2026</span></div></div>`
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte("<html><body>" +
+			card(`Premature Evaluation: Drake <em>Iceman</em>, <em>Maid Of Honour</em>, &amp; <em>Habibti</em>`) +
+			card(`Premature Evaluation: Zach Bryan <em><i>Zach Bryan</i></em>`) +
+			card(`Premature Evaluation: Taylor Swift <i>The Life Of A Showgirl</i>`) +
+			card(`Premature Evaluation: No Title Markup`) +
+			"</body></html>"))
+	}))
+	defer srv.Close()
+
+	var got []string
+	for _, r := range scrapeStereogumCategory(srv.URL, "Premature Evaluation:", models.TypeAlbum, 1) {
+		got = append(got, r.Artists[0]+" - "+r.Name)
+	}
+	want := []string{"Zach Bryan - Zach Bryan", "Taylor Swift - The Life Of A Showgirl"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

@@ -122,9 +122,9 @@ func scrapeStereogumCategory(baseURL string, labelPrefix string, releaseType mod
 
 	c.OnHTML(`[class*="PostCard_stackedWrapper"]`, func(e *colly.HTMLElement) {
 		link := "https://stereogum.com" + e.ChildAttr(`[class*="PostCard_titleLink"]`, "href")
-		name := e.ChildText(`h3[class*="PostCard_title"] em`)
+		name := onlyText(e, "stereogum", `h3[class*="PostCard_title"] em, h3[class*="PostCard_title"] i`)
 		if name == "" {
-			name = e.ChildText(`h3[class*="PostCard_title"] i`)
+			return
 		}
 
 		h3Text := e.ChildText(`h3[class*="PostCard_title"]`)

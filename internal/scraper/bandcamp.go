@@ -84,7 +84,7 @@ func GetAlbumOfTheDays(page int) []*models.Release {
 		}
 		date := strings.TrimSpace(info[1])
 
-		artists, name, ok := parseBandcampTitle(e.ChildText(".title-wrapper"))
+		artists, name, ok := parseBandcampTitle(onlyText(e, "bandcamp", ".title-wrapper"))
 		if !ok {
 			log.Printf("bandcamp: unexpected title format %q", e.ChildText(".title-wrapper"))
 			return

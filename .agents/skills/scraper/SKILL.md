@@ -18,6 +18,7 @@ For a repair, change only that site's file. For a new site:
 1. Add a `SourceName` constant in `internal/models/release.go`.
 2. Add `internal/scraper/<site>.go` with an exported `Get...` function that returns `[]*models.Release`, and a `make<Site>Release` helper. The helper returns nil when the name, artists or date is unusable.
 3. Log bad input with the site name as a prefix and skip it. One bad entry must not lose the rest.
+   Read titles with `onlyText`, not `ChildText`, which joins every match into one string. `onlyText` skips entries with several titles.
 4. Use `httpClient` from `scraper.go` for plain HTTP, or colly with `visit` for HTML so fetch errors are logged.
 5. Register it in `Run` in `scraper.go`. Use the per-page loop if the site is fetched one page at a time, or a single `launch` if it handles paging itself.
 

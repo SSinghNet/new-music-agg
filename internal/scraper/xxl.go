@@ -132,7 +132,7 @@ func getBangersAlbums(url string, publishDate string) []*models.Release {
 
 	c := colly.NewCollector()
 	c.OnHTML(".list-post-right header", func(h *colly.HTMLElement) {
-		r := makeXXLRelease(h.ChildText("h2"), h.ChildText("small"), publishDate, url, models.TypeAlbum)
+		r := makeXXLRelease(onlyText(h, "xxl", "h2"), h.ChildText("small"), publishDate, url, models.TypeAlbum)
 		if r != nil {
 			albums = append(albums, r)
 		}

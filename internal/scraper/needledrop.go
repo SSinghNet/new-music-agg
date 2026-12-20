@@ -89,7 +89,7 @@ func scrapeNeedleDropPage(url string) []*models.Release {
 	c.SetRequestTimeout(30 * time.Second)
 	c.OnHTML(".post_item .blog__item.tag-album-reviews", func(e *colly.HTMLElement) {
 		r := makeNeedleDropRelease(
-			e.ChildText(".title h3 a"),
+			onlyText(e, "needledrop", ".title h3 a"),
 			e.Attr("class"),
 			e.ChildAttr("time.gh-card-date", "datetime"),
 			e.Request.AbsoluteURL(e.ChildAttr(".title h3 a", "href")),

@@ -56,7 +56,7 @@ func GetAlbums(page int) []*models.Release {
 	c := colly.NewCollector()
 	var albums []*models.Release
 	c.OnHTML(".summary-item", func(e *colly.HTMLElement) {
-		name := e.ChildText(".summary-item__hed")
+		name := onlyText(e, "pitchfork", ".summary-item__hed")
 		artists := strings.Split(e.ChildText(".summary-item__sub-hed"), "/")
 		publishDate := e.ChildText(".summary-item__publish-date")
 		link := e.ChildAttr(".summary-item__hed-link", "href")
@@ -76,7 +76,7 @@ func GetTracks(page int) []*models.Release {
 	c := colly.NewCollector()
 	var tracks []*models.Release
 	c.OnHTML(".summary-item", func(e *colly.HTMLElement) {
-		name := e.ChildText(".summary-item__hed")
+		name := onlyText(e, "pitchfork", ".summary-item__hed")
 		artists := strings.Split(e.ChildText(".summary-item__sub-hed"), "/")
 		publishDate := e.ChildText(".summary-item__publish-date")
 		link := e.ChildAttr(".summary-item__hed-link", "href")
