@@ -3,11 +3,15 @@ package scraper
 import (
 	"context"
 	"log"
+	"net/http"
 	"runtime/debug"
 	"sync"
+	"time"
 
 	"github.com/SSinghNet/new-music-agg/internal/models"
 )
+
+var httpClient = &http.Client{Timeout: 30 * time.Second}
 
 // recoverPanic keeps one malformed page from taking down the server.
 func recoverPanic() {
@@ -39,11 +43,11 @@ func Run(ctx context.Context, pages int) <-chan *models.Release {
 
 	launch(func() []*models.Release { return GetAlbumsOfTheWeek(pages) })
 	launch(func() []*models.Release { return GetAlbumsPremature(pages) })
+	launch(func() []*models.Release { return GetNewMusicFriday(pages * 10) })
 
 	for i := range pages {
-		page := i + 1 // every site but NPR numbers pages from 1
+		page := i + 1 // these sites number pages from 1
 		launch(func() []*models.Release { return GetAlbumOfTheDays(page) })
-		launch(func() []*models.Release { return GetNewMusicFriday(i, 10) })
 		launch(func() []*models.Release { return GetAlbums(page) })
 		launch(func() []*models.Release { return GetTracks(page) })
 		launch(func() []*models.Release { return GetBangers(page, 12) })

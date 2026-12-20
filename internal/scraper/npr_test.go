@@ -1,11 +1,51 @@
 package scraper
 
-import "testing"
+import (
+	"slices"
+	"strings"
+	"testing"
+)
 
 func TestGetNewMusicFriday(t *testing.T) {
-	all := GetNewMusicFriday(0, 5)
-	for page := 1; page <= 4; page++ {
-		all = append(all, GetNewMusicFriday(page, 5)...)
+	checkReleases(t, GetNewMusicFriday(25))
+}
+
+func TestParseNPRDescription(t *testing.T) {
+	tests := []struct {
+		name, description string
+		want              []string
+	}{
+		{
+			"bulleted, quoted",
+			`Slayyyter. Yeule. Host <a href="x">Someone</a>, 'quoted' talks.<br/>(02:22) Album No. 1<br>- Slayyyter, 'wor$t man in america'<br/><br/>` +
+				`- Damon Locks &amp; D-Composed, 'Dawning'<br>- Josh Johnson, 'It's a Style' (vinyl reissue)<br>- Samara Cyn, 'Detour' EP<br>Credits:<br>- Host, 'Nope'`,
+			[]string{"Slayyyter: wor$t man in america", "Damon Locks+D-Composed: Dawning", "Josh Johnson: It's a Style", "Samara Cyn: Detour"},
+		},
+		{
+			"timestamped",
+			`(00:00) Introduction &amp; BTS, 'ARIRANG'<br>(08:41) American Football, 'American Football (LP4)'<br>(09:10) Intro: Cat Power, 'Redux'<br>(32:31) The Lightning Round`,
+			[]string{"BTS: ARIRANG", "American Football: American Football (LP4)", "Cat Power: Redux"},
+		},
+		{
+			"title on next line",
+			`(00:00) Introduction<br/><br/>(01:55) Lambchop<br>'Demoed'<br/><br/>(14:26) Julianna Barwick<br>'Threshold' Original Soundtrack`,
+			[]string{"Lambchop: Demoed", "Julianna Barwick: Threshold"},
+		},
+		{
+			"unquoted",
+			`Featured albums:<br/>• Twin Shadow, Georgie (<a href="x">Stream</a>)<br/><ul><li>Tom Smith, There Is Nothing</li></ul>• Yazmin Lacey, 'Teal Dreams`,
+			[]string{"Twin Shadow: Georgie", "Tom Smith: There Is Nothing", "Yazmin Lacey: Teal Dreams"},
+		},
 	}
-	checkReleases(t, all)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			for _, r := range parseNPRDescription(tt.description) {
+				got = append(got, strings.Join(r.Artists, "+")+": "+r.Name)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got  %q\nwant %q", got, tt.want)
+			}
+		})
+	}
 }

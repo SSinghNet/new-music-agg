@@ -1,119 +1,165 @@
 package scraper
 
 import (
+	"encoding/xml"
 	"fmt"
+	"html"
 	"log"
+	"net/http"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/SSinghNet/new-music-agg/internal/models"
-
-	"github.com/gocolly/colly"
 )
 
-var trailingLabelRe = regexp.MustCompile(`,?\s*\([^)]+\)\s*$`)
+const nprFeedURL = "https://feeds.npr.org/510019/podcast.xml"
 
-func makeNPRRelease(name string, artistNames []string, publishDate string, link string, releaseType models.ReleaseType) *models.Release {
-	release := &models.Release{}
-	release.Name = strings.TrimSpace(trailingLabelRe.ReplaceAllString(strings.TrimSpace(name), ""))
-	if len(release.Name) == 0 {
+var (
+	nprBreakRe = regexp.MustCompile(`(?i)<br\s*/?>|</?(?:p|ul|div)\b[^>]*>|</li>`)
+	nprItemRe  = regexp.MustCompile(`(?i)<li\b[^>]*>`)
+	nprTagRe   = regexp.MustCompile(`<[^>]+>`)
+
+	nprCreditsRe   = regexp.MustCompile(`^(?:Credits|Hosts?:|Audio Producers?:)`)
+	nprBulletRe    = regexp.MustCompile(`^[-–•]\s*`)
+	nprTimestampRe = regexp.MustCompile(`^\(\d+:\d+(?::\d+)?\)\s*`)
+	nprIntroRe     = regexp.MustCompile(`^Intro(?:duction &|:)\s+`)
+	// Artist, 'Title', with anything after the closing quote ignored.
+	nprQuotedRe = regexp.MustCompile(`^(.+?),\s*['‘’"“](.+)['’"”](?:\s.*)?$`)
+	// 'Title' alone on the line after its artist.
+	nprTitleRe = regexp.MustCompile(`^['‘"“](.+)['’"”](?:\s.*)?$`)
+	// Trailing notes such as (Stream) or (Reissue).
+	nprNoteRe = regexp.MustCompile(`,?\s*\([^)]+\)\s*$`)
+)
+
+type nprEpisode struct {
+	Title       string `xml:"title"`
+	Link        string `xml:"link"`
+	PubDate     string `xml:"pubDate"`
+	Description string `xml:"description"`
+}
+
+// GetNewMusicFriday returns the albums listed in the latest New Music Friday
+// episodes of NPR Music's podcast feed, which holds roughly two years of them.
+func GetNewMusicFriday(maxEpisodes int) []*models.Release {
+	episodes, err := fetchNPREpisodes()
+	if err != nil {
+		log.Printf("npr: %v", err)
 		return nil
 	}
-	publishDate = strings.TrimSpace(publishDate)
 
+	var albums []*models.Release
+	seen := 0
+	for _, e := range episodes {
+		if !strings.Contains(e.Title, "New Music Friday") {
+			continue
+		}
+		if seen == maxEpisodes {
+			break
+		}
+		seen++
+
+		date, err := time.Parse(time.RFC1123Z, strings.TrimSpace(e.PubDate))
+		if err != nil {
+			log.Printf("npr: parse date %q: %v", e.PubDate, err)
+			continue
+		}
+		date = time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
+
+		found := parseNPRDescription(e.Description)
+		if len(found) == 0 {
+			log.Printf("npr: no albums listed in %q (%s)", e.Title, e.PubDate)
+		}
+		for _, a := range found {
+			a.PublishDate = date
+			a.Link = strings.TrimSpace(e.Link)
+			albums = append(albums, a)
+		}
+	}
+	return albums
+}
+
+func fetchNPREpisodes() ([]nprEpisode, error) {
+	resp, err := httpClient.Get(nprFeedURL)
+	if err != nil {
+		return nil, fmt.Errorf("fetch feed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("fetch feed: %s", resp.Status)
+	}
+
+	var feed struct {
+		Episodes []nprEpisode `xml:"channel>item"`
+	}
+	if err := xml.NewDecoder(resp.Body).Decode(&feed); err != nil {
+		return nil, fmt.Errorf("decode feed: %w", err)
+	}
+	return feed.Episodes, nil
+}
+
+func parseNPRDescription(description string) []*models.Release {
+	text := nprBreakRe.ReplaceAllString(description, "\n")
+	text = nprItemRe.ReplaceAllString(text, "\n• ")
+	text = html.UnescapeString(nprTagRe.ReplaceAllString(text, ""))
+
+	var albums []*models.Release
+	add := func(artists, name string) {
+		if r := makeNPRRelease(name, strings.Split(artists, "&")); r != nil {
+			albums = append(albums, r)
+		}
+	}
+
+	pendingArtist := ""
+	for line := range strings.SplitSeq(text, "\n") {
+		line = strings.TrimSpace(strings.ReplaceAll(line, "\u00a0", " "))
+		if line == "" {
+			continue
+		}
+		if nprCreditsRe.MatchString(line) {
+			break
+		}
+
+		if m := nprTitleRe.FindStringSubmatch(line); m != nil && pendingArtist != "" {
+			add(pendingArtist, m[1])
+			pendingArtist = ""
+			continue
+		}
+		pendingArtist = ""
+
+		entry := nprTimestampRe.ReplaceAllString(line, "")
+		timestamped := entry != line
+		entry = nprBulletRe.ReplaceAllString(entry, "")
+		if entry == line {
+			continue // prose or a heading
+		}
+		entry = nprIntroRe.ReplaceAllString(entry, "")
+
+		if m := nprQuotedRe.FindStringSubmatch(entry); m != nil {
+			add(m[1], m[2])
+		} else if timestamped {
+			pendingArtist = entry
+		} else if artist, name, ok := strings.Cut(entry, ","); ok {
+			name = nprNoteRe.ReplaceAllString(name, "")
+			add(artist, strings.Trim(name, ` '‘’"“”`))
+		}
+	}
+	return albums
+}
+
+func makeNPRRelease(name string, artistNames []string) *models.Release {
+	release := &models.Release{
+		Name:        strings.TrimSpace(name),
+		ReleaseType: models.TypeAlbum,
+		Source:      models.SourceNPR,
+	}
 	for _, n := range artistNames {
-		n = strings.TrimSpace(n)
-		if n != "" {
+		if n = strings.TrimSpace(n); n != "" {
 			release.Artists = append(release.Artists, n)
 		}
 	}
-	if len(release.Artists) == 0 {
+	if release.Name == "" || len(release.Artists) == 0 {
 		return nil
 	}
-
-	date, err := time.Parse("January 2, 2006", publishDate)
-	if err != nil {
-		log.Printf("npr: parse date %q: %v", publishDate, err)
-		return nil
-	}
-	release.PublishDate = date
-	release.Link = link
-	release.ReleaseType = releaseType
-	release.Source = models.SourceNPR
-
 	return release
-}
-
-// GetNewMusicFriday starts at page 0.
-func GetNewMusicFriday(page int, limit int) []*models.Release {
-	c := colly.NewCollector(
-		colly.UserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/115.0.0.0 Safari/537.36"),
-	)
-
-	var links []string
-
-	c.OnHTML("h2.title", func(e *colly.HTMLElement) {
-		if link := e.ChildAttr("a", "href"); link != "" {
-			links = append(links, link)
-		}
-	})
-
-	start := page*limit + 1
-	url := fmt.Sprintf("https://www.npr.org/get/606254804/render/partial/next?start=%d&count=%d", start, limit)
-	if err := c.Visit(url); err != nil {
-		log.Printf("npr: fetch page %d: %v", page, err)
-	}
-
-	var mu sync.Mutex
-	var albums []*models.Release
-	var wg sync.WaitGroup
-
-	for _, link := range links {
-		wg.Add(1)
-		go func(link string) {
-			defer wg.Done()
-			defer recoverPanic()
-			c2 := colly.NewCollector(
-				colly.UserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/115.0.0.0 Safari/537.36"),
-			)
-			var date string
-			c2.OnHTML(".date", func(e *colly.HTMLElement) {
-				date = strings.Replace(e.Text, "Updated ", "", 1)
-			})
-			c2.OnHTML(".edTag li", func(e *colly.HTMLElement) {
-				exclude := []string{
-					"Host: ", "Guest: ", "Producer: ", "Editor: ",
-					"Executive Producer: ",
-					"Vice President, Music and Visuals: ",
-					"Vice President, Music & Visuals: ",
-					"RIYL: ",
-					"Recommended If You Like: ",
-					"Featured Songs: ",
-					"Featured Song: ",
-				}
-				for _, substr := range exclude {
-					if strings.Contains(e.Text, substr) {
-						return
-					}
-				}
-				info := strings.Split(e.Text, ",")
-				if len(info) == 2 {
-					r := makeNPRRelease(info[1], strings.Split(info[0], "&"), date, link, models.TypeAlbum)
-					if r != nil {
-						mu.Lock()
-						albums = append(albums, r)
-						mu.Unlock()
-					}
-				}
-			})
-			if err := c2.Visit(link); err != nil {
-				log.Printf("npr: fetch %s: %v", link, err)
-			}
-		}(link)
-	}
-	wg.Wait()
-
-	return albums
 }

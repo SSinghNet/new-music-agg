@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -14,8 +13,6 @@ import (
 
 	"github.com/gocolly/colly"
 )
-
-var xxlClient = &http.Client{Timeout: 30 * time.Second}
 
 func makeXXLRelease(name string, artist string, publishDate string, link string, releaseType models.ReleaseType) *models.Release {
 	release := &models.Release{}
@@ -51,7 +48,7 @@ func makeXXLRelease(name string, artist string, publishDate string, link string,
 // GetBangers starts at page 1. The offset, not the page, selects the results.
 func GetBangers(page int, perPage int) []*models.Release {
 	url := fmt.Sprintf("https://www.xxlmag.com/rest/carbon/filter/main/tags/bangers/page/%d/offset/%d/", page, perPage*(page-1))
-	resp, err := xxlClient.Get(url)
+	resp, err := httpClient.Get(url)
 	if err != nil {
 		log.Printf("xxl: fetch page %d: %v", page, err)
 		return nil
