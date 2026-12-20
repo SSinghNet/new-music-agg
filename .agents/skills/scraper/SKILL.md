@@ -29,7 +29,8 @@ For a repair, change only that site's file. For a new site:
 
 ## Site notes
 
-- Pitchfork, Bandcamp and XXL pages start at 1.
+- Pitchfork, Bandcamp, XXL and The Needle Drop pages start at 1.
 - XXL results are selected by the offset in the URL, not the page number. The offset for page 1 is 0.
 - Stereogum follows next-page links up to the page limit.
 - NPR descriptions list albums as `Artist, 'Title'`, as an unquoted `Artist, Title` bullet, or with the title on the line after a timestamped artist. Text after the closing quote is ignored. See `docs/adr/0004-npr-podcast-feed.md`.
+- The Needle Drop titles are `Artist - Title`, or `TND Staff Album Review: 'Title' by Artist`. Other titles, such as `Artist's Title is NOT GOOD`, are logged and skipped. Joint artists are split using the post's tags. See `docs/adr/0005-needle-drop-artist-tags.md`.

@@ -25,11 +25,12 @@ const (
 )
 
 const (
-	SourceBandcamp  SourceName = "Bandcamp"
-	SourceNPR       SourceName = "NPR"
-	SourcePitchfork SourceName = "Pitchfork"
-	SourceStereogum SourceName = "Stereogum"
-	SourceXXL       SourceName = "XXL"
+	SourceBandcamp   SourceName = "Bandcamp"
+	SourceNeedleDrop SourceName = "The Needle Drop"
+	SourceNPR        SourceName = "NPR"
+	SourcePitchfork  SourceName = "Pitchfork"
+	SourceStereogum  SourceName = "Stereogum"
+	SourceXXL        SourceName = "XXL"
 )
 
 type Release struct {

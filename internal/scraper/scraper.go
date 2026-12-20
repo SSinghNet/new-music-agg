@@ -48,6 +48,7 @@ func Run(ctx context.Context, pages int) <-chan *models.Release {
 		launch(func() []*models.Release { return GetAlbums(page) })
 		launch(func() []*models.Release { return GetTracks(page) })
 		launch(func() []*models.Release { return GetBangers(page, 12) })
+		launch(func() []*models.Release { return GetNeedleDropReviews(page) })
 	}
 
 	go func() {
