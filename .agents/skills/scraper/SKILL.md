@@ -1,0 +1,35 @@
+---
+name: scraper
+description: Add a new release source or repair a broken scraper in internal/scraper. Use when a site stops returning releases, a live scraper test fails, its markup or feed changes, or a new music site needs scraping.
+---
+
+# Add or repair a scraper
+
+## Find out what the site returns
+
+1. For a repair, run the failing test alone, for example `go test ./internal/scraper -run TestGetAlbums$ -v`. Read the log lines, which include text that failed to parse.
+2. Fetch the live page or feed and check the selectors or fields against that response. Never guess selectors or rely on memory of the site.
+3. If the site blocks the request or is down, report that. Do not change the parser.
+
+## Make the change
+
+For a repair, change only that site's file. For a new site:
+
+1. Add a `SourceName` constant in `internal/models/release.go`.
+2. Add `internal/scraper/<site>.go` with an exported `Get...` function that returns `[]*models.Release`, and a `make<Site>Release` helper. The helper returns nil when the name, artists or date is unusable.
+3. Log bad input with the site name as a prefix and skip it. One bad entry must not lose the rest.
+4. Use `httpClient` from `scraper.go` for plain HTTP, or colly for HTML.
+5. Register it in `Run` in `scraper.go`. Use the per-page loop if the site is fetched one page at a time, or a single `launch` if it handles paging itself.
+
+## Test
+
+1. Add a live test that passes the result to `checkReleases`.
+2. If parsing is more than selectors, put it in a function that takes a string and test it offline. Name the test `TestParse...` and use text copied from the real site. `TestParseNPRDescription` is an example.
+3. Run the offline tests, the site's live test and `go vet ./...`.
+
+## Site notes
+
+- Pitchfork, Bandcamp and XXL pages start at 1.
+- XXL results are selected by the offset in the URL, not the page number. The offset for page 1 is 0.
+- Stereogum follows next-page links up to the page limit.
+- NPR descriptions list albums as `Artist, 'Title'`, as an unquoted `Artist, Title` bullet, or with the title on the line after a timestamped artist. Text after the closing quote is ignored. See `docs/adr/0004-npr-podcast-feed.md`.

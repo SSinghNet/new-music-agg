@@ -24,8 +24,6 @@ const (
 	JobFailed    JobStatus = "failed"
 )
 
-// Release is the message published for each scraped release. ID is stable
-// across jobs, so consumers can use it to dedupe.
 type Release struct {
 	ID    string `json:"id"`
 	JobID string `json:"job_id"`
@@ -44,11 +42,8 @@ type Job struct {
 }
 
 type Publisher interface {
-	// PublishRelease queues a release and calls done once it is delivered or fails.
 	PublishRelease(ctx context.Context, r Release, done func(error))
-	// PublishJob blocks until the event is delivered or fails.
 	PublishJob(ctx context.Context, j Job) error
-	// Flush blocks until every queued release is delivered or fails.
 	Flush(ctx context.Context) error
 }
 
@@ -60,12 +55,9 @@ func NewKafka(brokers []string) (*Kafka, error) {
 	client, err := kgo.NewClient(
 		kgo.SeedBrokers(brokers...),
 		kgo.AllowAutoTopicCreation(),
-		// Keeps requests from hanging on an unreachable broker.
 		kgo.DialTimeout(2*time.Second),
-		// Topic creation takes a moment; the delivery timeout bounds the retries.
 		kgo.UnknownTopicRetries(-1),
 		kgo.RecordDeliveryTimeout(30*time.Second),
-		// Without this, records in flight when Kafka dies never time out.
 		kgo.AllowIdempotentProduceCancellation(),
 	)
 	if err != nil {

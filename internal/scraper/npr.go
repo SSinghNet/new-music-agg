@@ -24,12 +24,9 @@ var (
 	nprBulletRe    = regexp.MustCompile(`^[-–•]\s*`)
 	nprTimestampRe = regexp.MustCompile(`^\(\d+:\d+(?::\d+)?\)\s*`)
 	nprIntroRe     = regexp.MustCompile(`^Intro(?:duction &|:)\s+`)
-	// Artist, 'Title', with anything after the closing quote ignored.
-	nprQuotedRe = regexp.MustCompile(`^(.+?),\s*['‘’"“](.+)['’"”](?:\s.*)?$`)
-	// 'Title' alone on the line after its artist.
-	nprTitleRe = regexp.MustCompile(`^['‘"“](.+)['’"”](?:\s.*)?$`)
-	// Trailing notes such as (Stream) or (Reissue).
-	nprNoteRe = regexp.MustCompile(`,?\s*\([^)]+\)\s*$`)
+	nprQuotedRe    = regexp.MustCompile(`^(.+?),\s*['‘’"“](.+)['’"”](?:\s.*)?$`)
+	nprTitleRe     = regexp.MustCompile(`^['‘"“](.+)['’"”](?:\s.*)?$`)
+	nprNoteRe      = regexp.MustCompile(`,?\s*\([^)]+\)\s*$`)
 )
 
 type nprEpisode struct {
@@ -39,8 +36,6 @@ type nprEpisode struct {
 	Description string `xml:"description"`
 }
 
-// GetNewMusicFriday returns the albums listed in the latest New Music Friday
-// episodes of NPR Music's podcast feed, which holds roughly two years of them.
 func GetNewMusicFriday(maxEpisodes int) []*models.Release {
 	episodes, err := fetchNPREpisodes()
 	if err != nil {
@@ -131,7 +126,7 @@ func parseNPRDescription(description string) []*models.Release {
 		timestamped := entry != line
 		entry = nprBulletRe.ReplaceAllString(entry, "")
 		if entry == line {
-			continue // prose or a heading
+			continue
 		}
 		entry = nprIntroRe.ReplaceAllString(entry, "")
 

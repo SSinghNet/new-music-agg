@@ -13,15 +13,12 @@ import (
 
 var httpClient = &http.Client{Timeout: 30 * time.Second}
 
-// recoverPanic keeps one malformed page from taking down the server.
 func recoverPanic() {
 	if v := recover(); v != nil {
 		log.Printf("scraper: panic: %v\n%s", v, debug.Stack())
 	}
 }
 
-// Run executes all scrapers concurrently across the given number of pages
-// and streams results to the returned channel, which is closed when done.
 func Run(ctx context.Context, pages int) <-chan *models.Release {
 	out := make(chan *models.Release, 512)
 	var wg sync.WaitGroup
@@ -46,7 +43,7 @@ func Run(ctx context.Context, pages int) <-chan *models.Release {
 	launch(func() []*models.Release { return GetNewMusicFriday(pages * 10) })
 
 	for i := range pages {
-		page := i + 1 // these sites number pages from 1
+		page := i + 1
 		launch(func() []*models.Release { return GetAlbumOfTheDays(page) })
 		launch(func() []*models.Release { return GetAlbums(page) })
 		launch(func() []*models.Release { return GetTracks(page) })

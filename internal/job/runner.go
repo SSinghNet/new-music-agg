@@ -15,9 +15,8 @@ import (
 )
 
 const (
-	statusTimeout = 5 * time.Second
-	flushTimeout  = time.Minute
-	// On shutdown the flush has to fit in the container's stop grace period.
+	statusTimeout        = 5 * time.Second
+	flushTimeout         = time.Minute
 	shutdownFlushTimeout = 5 * time.Second
 )
 
@@ -25,7 +24,6 @@ var ErrRunning = errors.New("a job is already running")
 
 type ScrapeFunc func(ctx context.Context, pages int) <-chan *models.Release
 
-// Runner runs one scraping job at a time.
 type Runner struct {
 	ctx     context.Context
 	pub     events.Publisher
@@ -34,13 +32,10 @@ type Runner struct {
 	wg      sync.WaitGroup
 }
 
-// NewRunner returns a Runner whose jobs are interrupted when ctx is cancelled.
 func NewRunner(ctx context.Context, pub events.Publisher, scrape ScrapeFunc) *Runner {
 	return &Runner{ctx: ctx, pub: pub, scrape: scrape}
 }
 
-// Start launches a job in the background and returns its ID. It returns
-// ErrRunning if one is already in progress.
 func (r *Runner) Start(pages int) (string, error) {
 	if !r.running.CompareAndSwap(false, true) {
 		return "", ErrRunning
@@ -61,14 +56,12 @@ func (r *Runner) Start(pages int) (string, error) {
 	return j.JobID, nil
 }
 
-// Wait blocks until the current job, if any, has finished.
 func (r *Runner) Wait() { r.wg.Wait() }
 
 func (r *Runner) run(j events.Job) {
 	log.Printf("job %s: started, pages=%d", j.JobID, j.Pages)
 
 	var published, failed atomic.Int64
-	// Releases already scraped should still be delivered during shutdown.
 	pubCtx := context.WithoutCancel(r.ctx)
 	releases := r.scrape(r.ctx, j.Pages)
 
