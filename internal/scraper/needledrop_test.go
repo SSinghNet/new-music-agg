@@ -1,16 +1,64 @@
 package scraper
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"sync/atomic"
 	"testing"
+
+	"github.com/SSinghNet/new-music-agg/internal/models"
 )
 
 func TestGetNeedleDropReviews(t *testing.T) {
-	all := GetNeedleDropReviews(1)
-	for page := 2; page <= 5; page++ {
-		all = append(all, GetNeedleDropReviews(page)...)
+	var all []*models.Release
+	for page := 1; page <= 5; page++ {
+		releases := GetNeedleDropReviews(page)
+		if len(releases) == 0 {
+			t.Errorf("page %d returned no releases", page)
+		}
+		all = append(all, releases...)
 	}
 	checkReleases(t, all)
+}
+
+func TestNeedleDropRetriesFailedPageOnce(t *testing.T) {
+	tests := []struct {
+		name         string
+		failures     int
+		wantRequests int
+		wantReleases int
+	}{
+		{"first attempt succeeds", 0, 1, 1},
+		{"second attempt succeeds", 1, 2, 1},
+		{"both attempts fail", 2, 2, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if int(requests.Add(1)) <= tt.failures {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				w.Header().Set("Content-Type", "text/html")
+				io.WriteString(w, `<li class="post_item"><div class="blog__item post tag-album-reviews tag-ecco2k">
+					<time class="gh-card-date" datetime="2026-11-20">Nov 20</time>
+					<div class="title"><h3><a href="/album-reviews/ecco2k-echo-album-review-q5muse2oyso/">Ecco2k - Echo</a></h3></div>
+				</div></li>`)
+			}))
+			defer server.Close()
+
+			releases := scrapeNeedleDropPage(server.URL)
+			if len(releases) != tt.wantReleases {
+				t.Errorf("got %d releases, want %d", len(releases), tt.wantReleases)
+			}
+			if got := int(requests.Load()); got != tt.wantRequests {
+				t.Errorf("got %d requests, want %d", got, tt.wantRequests)
+			}
+		})
+	}
 }
 
 func TestParseNeedleDropTitle(t *testing.T) {

@@ -14,6 +14,8 @@ import (
 	"github.com/gocolly/colly"
 )
 
+const needleDropMaxAttempts = 2
+
 var needleDropTitleRe = regexp.MustCompile(`^(.+?)\s*[-–—]\s+(.+)$`)
 var needleDropStaffTitleRe = regexp.MustCompile(`(?i)^TND Staff Album Review:\s*['‘](.+)['’]\s+by\s+(.+)$`)
 var needleDropReviewSuffixRe = regexp.MustCompile(`(?i)\s*[(\[]?\b(?:album|guest|classic|redux) review[)\]]?$`)
@@ -90,9 +92,15 @@ func makeNeedleDropRelease(title string, classes string, publishDate string, lin
 }
 
 func GetNeedleDropReviews(page int) []*models.Release {
+	return scrapeNeedleDropPage("https://theneedledrop.com/album-reviews/page/" + strconv.Itoa(page) + "/")
+}
+
+func scrapeNeedleDropPage(url string) []*models.Release {
 	var albums []*models.Release
 
 	c := colly.NewCollector()
+	c.AllowURLRevisit = true
+	c.SetRequestTimeout(30 * time.Second)
 	c.OnHTML(".post_item .blog__item.tag-album-reviews", func(e *colly.HTMLElement) {
 		r := makeNeedleDropRelease(
 			e.ChildText(".title h3 a"),
@@ -104,8 +112,12 @@ func GetNeedleDropReviews(page int) []*models.Release {
 			albums = append(albums, r)
 		}
 	})
-	if err := c.Visit("https://theneedledrop.com/album-reviews/page/" + strconv.Itoa(page) + "/"); err != nil {
-		log.Printf("needledrop: fetch page %d: %v", page, err)
+	for attempt := 1; attempt <= needleDropMaxAttempts; attempt++ {
+		err := c.Visit(url)
+		if err == nil {
+			break
+		}
+		log.Printf("needledrop: fetch %s attempt %d: %v", url, attempt, err)
 	}
 
 	return albums
