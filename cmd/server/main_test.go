@@ -1,0 +1,42 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/SSinghNet/new-music-agg/internal/job"
+)
+
+func TestScrape(t *testing.T) {
+	tests := []struct {
+		name, method, target string
+		startErr             error
+		wantStatus           int
+		wantPages            int
+	}{
+		{"default pages", "POST", "/scrape", nil, http.StatusAccepted, 50},
+		{"custom pages", "POST", "/scrape?pages=2", nil, http.StatusAccepted, 2},
+		{"zero pages", "POST", "/scrape?pages=0", nil, http.StatusBadRequest, 0},
+		{"too many pages", "POST", "/scrape?pages=51", nil, http.StatusBadRequest, 0},
+		{"non-numeric pages", "POST", "/scrape?pages=x", nil, http.StatusBadRequest, 0},
+		{"already running", "POST", "/scrape", job.ErrRunning, http.StatusConflict, 50},
+		{"kafka down", "POST", "/scrape", errors.New("down"), http.StatusServiceUnavailable, 50},
+		{"wrong method", "GET", "/scrape", nil, http.StatusMethodNotAllowed, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var pages int
+			h := newHandler(func(p int) (string, error) {
+				pages = p
+				return "id", tt.startErr
+			})
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest(tt.method, tt.target, nil))
+			if w.Code != tt.wantStatus || pages != tt.wantPages {
+				t.Errorf("got status %d pages %d, want %d and %d", w.Code, pages, tt.wantStatus, tt.wantPages)
+			}
+		})
+	}
+}
