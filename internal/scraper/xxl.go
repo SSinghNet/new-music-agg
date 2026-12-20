@@ -48,8 +48,9 @@ func makeXXLRelease(name string, artist string, publishDate string, link string,
 	return release
 }
 
-func GetBangers(page int, offset int) []*models.Release {
-	url := fmt.Sprintf("https://www.xxlmag.com/rest/carbon/filter/main/tags/bangers/page/%d/offset/%d/", page, offset*page)
+// GetBangers starts at page 1. The offset, not the page, selects the results.
+func GetBangers(page int, perPage int) []*models.Release {
+	url := fmt.Sprintf("https://www.xxlmag.com/rest/carbon/filter/main/tags/bangers/page/%d/offset/%d/", page, perPage*(page-1))
 	resp, err := xxlClient.Get(url)
 	if err != nil {
 		log.Printf("xxl: fetch page %d: %v", page, err)

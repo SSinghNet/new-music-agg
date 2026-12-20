@@ -41,9 +41,9 @@ func Run(ctx context.Context, pages int) <-chan *models.Release {
 	launch(func() []*models.Release { return GetAlbumsPremature(pages) })
 
 	for i := range pages {
-		page := i
+		page := i + 1 // every site but NPR numbers pages from 1
 		launch(func() []*models.Release { return GetAlbumOfTheDays(page) })
-		launch(func() []*models.Release { return GetNewMusicFriday(page, 10) })
+		launch(func() []*models.Release { return GetNewMusicFriday(i, 10) })
 		launch(func() []*models.Release { return GetAlbums(page) })
 		launch(func() []*models.Release { return GetTracks(page) })
 		launch(func() []*models.Release { return GetBangers(page, 12) })
