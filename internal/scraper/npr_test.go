@@ -36,6 +36,11 @@ func TestParseNPRDescription(t *testing.T) {
 			`Featured albums:<br/>• Twin Shadow, Georgie (<a href="x">Stream</a>)<br/><ul><li>Tom Smith, There Is Nothing</li></ul>• Yazmin Lacey, 'Teal Dreams`,
 			[]string{"Twin Shadow: Georgie", "Tom Smith: There Is Nothing", "Yazmin Lacey: Teal Dreams"},
 		},
+		{
+			"less-than sign in a title",
+			`- MOLIY, 'BADDIES <3 MOLIY'<br/><br/>(34:52) The Lightning Round<br/><br/>- Wyatt Flores, 'Scared of Heights'<br>- Ed Askew, 'The Final Painting'<br/><br/>Sample the albums and see our <a href="x"target="_blank">Long List</a> of notable releases on NPR.org.`,
+			[]string{"MOLIY: BADDIES <3 MOLIY", "Wyatt Flores: Scared of Heights", "Ed Askew: The Final Painting"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

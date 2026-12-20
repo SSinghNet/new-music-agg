@@ -18,7 +18,7 @@ const nprFeedURL = "https://feeds.npr.org/510019/podcast.xml"
 var (
 	nprBreakRe = regexp.MustCompile(`(?i)<br\s*/?>|</?(?:p|ul|div)\b[^>]*>|</li>`)
 	nprItemRe  = regexp.MustCompile(`(?i)<li\b[^>]*>`)
-	nprTagRe   = regexp.MustCompile(`<[^>]+>`)
+	nprTagRe   = regexp.MustCompile(`</?[A-Za-z][^>]*>`)
 
 	nprCreditsRe    = regexp.MustCompile(`^(?:Credits|Hosts?:|Audio Producers?:)`)
 	nprBulletRe     = regexp.MustCompile(`^[-–•]\s*`)
