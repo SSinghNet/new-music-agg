@@ -23,7 +23,7 @@ var (
 	nprCreditsRe   = regexp.MustCompile(`^(?:Credits|Hosts?:|Audio Producers?:)`)
 	nprBulletRe    = regexp.MustCompile(`^[-–•]\s*`)
 	nprTimestampRe = regexp.MustCompile(`^\(\d+:\d+(?::\d+)?\)\s*`)
-	nprIntroRe     = regexp.MustCompile(`^Intro(?:duction &|:)\s+`)
+	nprIntroRe     = regexp.MustCompile(`^Intro(?:duction)?(?:\s*&|:)\s+`)
 	nprQuotedRe    = regexp.MustCompile(`^(.+?),\s*['‘’"“](.+)['’"”](?:\s.*)?$`)
 	nprTitleRe     = regexp.MustCompile(`^['‘"“](.+)['’"”](?:\s.*)?$`)
 	nprNoteRe      = regexp.MustCompile(`,?\s*\([^)]+\)\s*$`)

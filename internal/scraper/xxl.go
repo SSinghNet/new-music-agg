@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -14,6 +15,18 @@ import (
 	"github.com/gocolly/colly"
 )
 
+var xxlArtistSplitRe = regexp.MustCompile(`\s*[,&]\s*|\s+and\s+`)
+
+func parseXXLArtists(artist string) []string {
+	var artists []string
+	for _, a := range xxlArtistSplitRe.Split(artist, -1) {
+		if a = strings.TrimSpace(a); a != "" {
+			artists = append(artists, a)
+		}
+	}
+	return artists
+}
+
 func makeXXLRelease(name string, artist string, publishDate string, link string, releaseType models.ReleaseType) *models.Release {
 	release := &models.Release{}
 	release.Name = strings.TrimSpace(name)
@@ -21,13 +34,7 @@ func makeXXLRelease(name string, artist string, publishDate string, link string,
 		return nil
 	}
 
-	splitArtist := regexp.MustCompile(`\s*(?:,|&|and)\s*`)
-	for _, n := range splitArtist.Split(artist, -1) {
-		trimmed := strings.TrimSpace(n)
-		if trimmed != "" {
-			release.Artists = append(release.Artists, trimmed)
-		}
-	}
+	release.Artists = parseXXLArtists(artist)
 	if len(release.Artists) == 0 {
 		return nil
 	}
@@ -45,17 +52,23 @@ func makeXXLRelease(name string, artist string, publishDate string, link string,
 	return release
 }
 
-func GetBangers(page int, perPage int) []*models.Release {
-	url := fmt.Sprintf("https://www.xxlmag.com/rest/carbon/filter/main/tags/bangers/page/%d/offset/%d/", page, perPage*(page-1))
+func fetchXXLPage(url string) ([]byte, error) {
 	resp, err := httpClient.Get(url)
 	if err != nil {
-		log.Printf("xxl: fetch page %d: %v", page, err)
-		return nil
+		return nil, err
 	}
-	bodyBytes, err := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status %s", resp.Status)
+	}
+	return io.ReadAll(resp.Body)
+}
+
+func GetBangers(page int, perPage int) []*models.Release {
+	url := fmt.Sprintf("https://www.xxlmag.com/rest/carbon/filter/main/tags/bangers/page/%d/offset/%d/", page, perPage*(page-1))
+	bodyBytes, err := fetchXXLPage(url)
 	if err != nil {
-		log.Printf("xxl: read body page %d: %v", page, err)
+		log.Printf("xxl: fetch page %d: %v", page, err)
 		return nil
 	}
 
@@ -111,7 +124,7 @@ func getBangersTracks(url string, publishDate string) []*models.Release {
 			}
 		}
 	})
-	c.Visit(url)
+	visit(c, "xxl", url)
 
 	return tracks
 }
@@ -126,7 +139,7 @@ func getBangersAlbums(url string, publishDate string) []*models.Release {
 			albums = append(albums, r)
 		}
 	})
-	c.Visit(url)
+	visit(c, "xxl", url)
 
 	return albums
 }

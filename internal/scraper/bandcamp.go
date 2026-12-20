@@ -14,7 +14,7 @@ import (
 )
 
 var bandcampTitleRe = regexp.MustCompile(`^(.+?)\s*[,，]\s*"([^"]+)"`)
-var bandcampArtistSplitRe = regexp.MustCompile(`\s*(?:,|&|\band\b|x)\s*`)
+var bandcampArtistSplitRe = regexp.MustCompile(`\s*[,&]\s*|\s+(?:and|x)\s+`)
 
 func normalizeTitle(s string) string {
 	var b strings.Builder
@@ -23,15 +23,28 @@ func normalizeTitle(s string) string {
 		switch {
 		case unicode.IsSpace(r):
 			b.WriteByte(' ')
-		case r == '“' || r == '‘' || r == '’':
+		case r == '“' || r == '”':
 			b.WriteByte('"')
-		case r == '”':
-			b.WriteByte('"')
+		case r == '‘' || r == '’':
+			b.WriteByte('\'')
 		default:
 			b.WriteRune(r)
 		}
 	}
 	return b.String()
+}
+
+func parseBandcampTitle(title string) (artists []string, name string, ok bool) {
+	match := bandcampTitleRe.FindStringSubmatch(normalizeTitle(title))
+	if match == nil {
+		return nil, "", false
+	}
+	for _, a := range bandcampArtistSplitRe.Split(match[1], -1) {
+		if a = strings.TrimSpace(a); a != "" {
+			artists = append(artists, a)
+		}
+	}
+	return artists, match[2], len(artists) > 0
 }
 
 func makeBandcampRelease(name string, artistNames []string, publishDate string, link string, releaseType models.ReleaseType) *models.Release {
@@ -71,22 +84,9 @@ func GetAlbumOfTheDays(page int) []*models.Release {
 		}
 		date := strings.TrimSpace(info[1])
 
-		title := normalizeTitle(e.ChildText(".title-wrapper"))
-		match := bandcampTitleRe.FindStringSubmatch(title)
-
-		if len(match) != 3 {
+		artists, name, ok := parseBandcampTitle(e.ChildText(".title-wrapper"))
+		if !ok {
 			log.Printf("bandcamp: unexpected title format %q", e.ChildText(".title-wrapper"))
-			return
-		}
-		name := match[2]
-		rawArtists := bandcampArtistSplitRe.Split(match[1], -1)
-		var artists []string
-		for _, a := range rawArtists {
-			if a != "" {
-				artists = append(artists, a)
-			}
-		}
-		if len(artists) == 0 {
 			return
 		}
 
@@ -95,7 +95,7 @@ func GetAlbumOfTheDays(page int) []*models.Release {
 			albums = append(albums, r)
 		}
 	})
-	c.Visit("https://daily.bandcamp.com/album-of-the-day?page=" + strconv.Itoa(page))
+	visit(c, "bandcamp", "https://daily.bandcamp.com/album-of-the-day?page="+strconv.Itoa(page))
 
 	return albums
 }

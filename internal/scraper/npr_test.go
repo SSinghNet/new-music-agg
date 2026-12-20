@@ -23,8 +23,8 @@ func TestParseNPRDescription(t *testing.T) {
 		},
 		{
 			"timestamped",
-			`(00:00) Introduction &amp; BTS, 'ARIRANG'<br>(08:41) American Football, 'American Football (LP4)'<br>(09:10) Intro: Cat Power, 'Redux'<br>(32:31) The Lightning Round`,
-			[]string{"BTS: ARIRANG", "American Football: American Football (LP4)", "Cat Power: Redux"},
+			`(00:00) Introduction &amp; BTS, 'ARIRANG'<br>(08:41) American Football, 'American Football (LP4)'<br>(09:10) Intro: Cat Power, 'Redux'<br>(00:00) Intro &amp; A$AP Rocky, 'Don't Be Dumb'<br>(32:31) The Lightning Round`,
+			[]string{"BTS: ARIRANG", "American Football: American Football (LP4)", "Cat Power: Redux", "A$AP Rocky: Don't Be Dumb"},
 		},
 		{
 			"title on next line",

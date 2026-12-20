@@ -67,7 +67,7 @@ func GetAlbums(page int) []*models.Release {
 			albums = append(albums, r)
 		}
 	})
-	c.Visit("https://pitchfork.com/reviews/albums/?page=" + strconv.Itoa(page))
+	visit(c, "pitchfork", "https://pitchfork.com/reviews/albums/?page="+strconv.Itoa(page))
 
 	return albums
 }
@@ -87,7 +87,7 @@ func GetTracks(page int) []*models.Release {
 			tracks = append(tracks, r)
 		}
 	})
-	c.Visit("https://pitchfork.com/reviews/tracks/?page=" + strconv.Itoa(page))
+	visit(c, "pitchfork", "https://pitchfork.com/reviews/tracks/?page="+strconv.Itoa(page))
 
 	return tracks
 }

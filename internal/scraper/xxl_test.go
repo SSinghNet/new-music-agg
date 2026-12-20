@@ -1,6 +1,11 @@
 package scraper
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+)
 
 func TestGetBangers(t *testing.T) {
 	all := GetBangers(1, 12)
@@ -8,4 +13,33 @@ func TestGetBangers(t *testing.T) {
 		all = append(all, GetBangers(page, 12)...)
 	}
 	checkReleases(t, all)
+}
+
+func TestParseXXLArtists(t *testing.T) {
+	tests := []struct {
+		artist string
+		want   []string
+	}{
+		{"Homeboy Sandman and Sonnyjim", []string{"Homeboy Sandman", "Sonnyjim"}},
+		{"Homeboy Sandman and Brand The Builder", []string{"Homeboy Sandman", "Brand The Builder"}},
+		{"Star Bandz", []string{"Star Bandz"}},
+		{"Larry June, 2 Chainz and The Alchemist", []string{"Larry June", "2 Chainz", "The Alchemist"}},
+		{"Larry June, 2 Chainz & The Alchemist", []string{"Larry June", "2 Chainz", "The Alchemist"}},
+	}
+	for _, tt := range tests {
+		if got := parseXXLArtists(tt.artist); !slices.Equal(got, tt.want) {
+			t.Errorf("parseXXLArtists(%q) = %q, want %q", tt.artist, got, tt.want)
+		}
+	}
+}
+
+func TestFetchXXLPageRejectsErrorStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer server.Close()
+
+	if _, err := fetchXXLPage(server.URL); err == nil {
+		t.Error("want error for 403 response")
+	}
 }

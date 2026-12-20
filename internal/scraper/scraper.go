@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/SSinghNet/new-music-agg/internal/models"
+
+	"github.com/gocolly/colly"
 )
 
 var httpClient = &http.Client{Timeout: 30 * time.Second}
@@ -16,6 +18,12 @@ var httpClient = &http.Client{Timeout: 30 * time.Second}
 func recoverPanic() {
 	if v := recover(); v != nil {
 		log.Printf("scraper: panic: %v\n%s", v, debug.Stack())
+	}
+}
+
+func visit(c *colly.Collector, site string, url string) {
+	if err := c.Visit(url); err != nil {
+		log.Printf("%s: fetch %s: %v", site, url, err)
 	}
 }
 

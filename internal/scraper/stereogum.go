@@ -11,6 +11,17 @@ import (
 	"github.com/gocolly/colly"
 )
 
+var stereogumArtistSplitRe = regexp.MustCompile(`\s*(?:,|&)\s*`)
+
+func parseStereogumArtists(title string, labelPrefix string, name string) []string {
+	artist := strings.ReplaceAll(title, labelPrefix, "")
+	if i := strings.LastIndex(artist, name); i >= 0 {
+		artist = artist[:i] + artist[i+len(name):]
+	}
+	artist = strings.TrimRight(strings.TrimSpace(artist), " ,:")
+	return stereogumArtistSplitRe.Split(artist, -1)
+}
+
 func makeStereogumRelease(name string, artistNames []string, link string, publishDate string, releaseType models.ReleaseType) *models.Release {
 	release := &models.Release{}
 	release.Name = strings.TrimSpace(name)
@@ -43,7 +54,6 @@ func makeStereogumRelease(name string, artistNames []string, link string, publis
 
 func scrapeStereogumCategory(baseURL string, labelPrefix string, releaseType models.ReleaseType, maxPages int) []*models.Release {
 	var albums []*models.Release
-	splitArtist := regexp.MustCompile(`\s*(?:,|&)\s*`)
 	pagesFollowed := 0
 
 	c := colly.NewCollector(
@@ -58,15 +68,10 @@ func scrapeStereogumCategory(baseURL string, labelPrefix string, releaseType mod
 		}
 
 		h3Text := e.ChildText(`h3[class*="PostCard_title"]`)
-		artist := strings.TrimSpace(strings.NewReplacer(
-			labelPrefix, "",
-			name, "",
-		).Replace(h3Text))
-		artist = strings.TrimRight(artist, " ,:")
+		artists := parseStereogumArtists(h3Text, labelPrefix, name)
 
 		date := strings.TrimSpace(e.ChildText(`[class*="PostCard_dateWrapper"] span`))
 
-		artists := splitArtist.Split(artist, -1)
 		r := makeStereogumRelease(name, artists, link, date, releaseType)
 		if r != nil {
 			albums = append(albums, r)
@@ -76,11 +81,11 @@ func scrapeStereogumCategory(baseURL string, labelPrefix string, releaseType mod
 	c.OnHTML(`[class*="Pagination_nextLink"]`, func(e *colly.HTMLElement) {
 		if pagesFollowed < maxPages-1 {
 			pagesFollowed++
-			c.Visit("https://stereogum.com" + e.Attr("href"))
+			visit(c, "stereogum", "https://stereogum.com"+e.Attr("href"))
 		}
 	})
 
-	c.Visit(baseURL)
+	visit(c, "stereogum", baseURL)
 	return albums
 }
 
