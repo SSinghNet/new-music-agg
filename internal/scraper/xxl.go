@@ -20,14 +20,7 @@ var xxlArtistSplitRe = regexp.MustCompile(`\s*[,&]\s*|\s+and\s+`)
 func parseXXLArtists(artist string) []string {
 	var artists []string
 	for _, a := range xxlArtistSplitRe.Split(artist, -1) {
-		a = strings.TrimSpace(a)
-		if last := len(artists) - 1; last >= 0 && strings.EqualFold(artists[last]+", "+a, "Tyler, The Creator") {
-			artists[last] += ", " + a
-			continue
-		}
-		if a != "" {
-			artists = append(artists, a)
-		}
+		artists = appendArtist(artists, a)
 	}
 	return artists
 }

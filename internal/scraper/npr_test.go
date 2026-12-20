@@ -60,6 +60,12 @@ func TestParseNPRArtists(t *testing.T) {
 		{"Sly & The Family Stone", []string{"Sly & The Family Stone"}},
 		{"Freddie Gibbs & The Alchemist", []string{"Freddie Gibbs", "The Alchemist"}},
 		{"The Avett Brothers & Mike Patton", []string{"The Avett Brothers", "Mike Patton"}},
+		{"Craig Taborn, Tomeka Reid & Ches Smith", []string{"Craig Taborn", "Tomeka Reid", "Ches Smith"}},
+		{"Suzanne Ciani, Metropole Orkest, Simon Dobson", []string{"Suzanne Ciani", "Metropole Orkest", "Simon Dobson"}},
+		{"Earl Sweatshirt, MIKE, & Surf Gang", []string{"Earl Sweatshirt", "MIKE", "Surf Gang"}},
+		{"Larry June, 2 Chainz & The Alchemist", []string{"Larry June", "2 Chainz", "The Alchemist"}},
+		{"Tyler, The Creator", []string{"Tyler, The Creator"}},
+		{"Freddie Gibbs, Tyler, The Creator & Mandy, Indiana", []string{"Freddie Gibbs", "Tyler, The Creator", "Mandy, Indiana"}},
 		{"Aesop Rock & Blockhead", []string{"Aesop Rock", "Blockhead"}},
 	}
 	for _, tt := range tests {

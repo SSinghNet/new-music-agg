@@ -102,7 +102,9 @@ func splitNPRArtists(text string) []string {
 			artists[len(artists)-1] += " & " + part
 			continue
 		}
-		artists = append(artists, part)
+		for artist := range strings.SplitSeq(part, ",") {
+			artists = appendArtist(artists, artist)
+		}
 	}
 	return artists
 }

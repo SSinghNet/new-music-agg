@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/gocolly/colly"
 )
+
+var commaArtists = []string{"Tyler, The Creator", "Mandy, Indiana"}
 
 var httpClient = &http.Client{Timeout: 30 * time.Second}
 
@@ -34,6 +37,21 @@ func tagSlug(s string) string {
 		}
 	}
 	return strings.Join(strings.Fields(b.String()), "-")
+}
+
+func appendArtist(artists []string, artist string) []string {
+	artist = strings.TrimSpace(artist)
+	if artist == "" {
+		return artists
+	}
+	if last := len(artists) - 1; last >= 0 {
+		joined := artists[last] + ", " + artist
+		if slices.ContainsFunc(commaArtists, func(name string) bool { return strings.EqualFold(name, joined) }) {
+			artists[last] = joined
+			return artists
+		}
+	}
+	return append(artists, artist)
 }
 
 func visit(c *colly.Collector, site string, url string) {
