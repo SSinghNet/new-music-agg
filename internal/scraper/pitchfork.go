@@ -52,8 +52,8 @@ func makePitchforkRelease(name string, artistNames []string, publishDate string,
 	return release
 }
 
-func GetAlbums(page int) []*models.Release {
-	c := colly.NewCollector()
+func GetAlbums(site *Site, page int) []*models.Release {
+	c := newHTMLCollector()
 	var albums []*models.Release
 	c.OnHTML(".summary-item", func(e *colly.HTMLElement) {
 		name := onlyText(e, "pitchfork", ".summary-item__hed")
@@ -67,13 +67,13 @@ func GetAlbums(page int) []*models.Release {
 			albums = append(albums, r)
 		}
 	})
-	visit(c, "pitchfork", "https://pitchfork.com/reviews/albums/?page="+strconv.Itoa(page))
+	site.visit(c, "https://pitchfork.com/reviews/albums/?page="+strconv.Itoa(page))
 
 	return albums
 }
 
-func GetTracks(page int) []*models.Release {
-	c := colly.NewCollector()
+func GetTracks(site *Site, page int) []*models.Release {
+	c := newHTMLCollector()
 	var tracks []*models.Release
 	c.OnHTML(".summary-item", func(e *colly.HTMLElement) {
 		name := onlyText(e, "pitchfork", ".summary-item__hed")
@@ -87,7 +87,7 @@ func GetTracks(page int) []*models.Release {
 			tracks = append(tracks, r)
 		}
 	})
-	visit(c, "pitchfork", "https://pitchfork.com/reviews/tracks/?page="+strconv.Itoa(page))
+	site.visit(c, "https://pitchfork.com/reviews/tracks/?page="+strconv.Itoa(page))
 
 	return tracks
 }

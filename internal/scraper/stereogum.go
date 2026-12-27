@@ -2,6 +2,8 @@ package scraper
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
 	"regexp"
 	"slices"
@@ -57,7 +59,7 @@ func parseStereogumTags(nextData string) ([]string, error) {
 		} `json:"props"`
 	}
 	if err := json.Unmarshal([]byte(nextData), &page); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode tags: %w", err)
 	}
 	var tags []string
 	for _, node := range page.Props.PageProps.Post.Tags.Nodes {
@@ -66,17 +68,19 @@ func parseStereogumTags(nextData string) ([]string, error) {
 	return tags, nil
 }
 
-func fetchStereogumTags(url string) []string {
+func fetchStereogumTags(site *Site, url string) []string {
 	var tags []string
-	c := colly.NewCollector(colly.UserAgent(stereogumUserAgent))
+	err := errors.New("article has no tag data")
+	c := newHTMLCollector(colly.UserAgent(stereogumUserAgent))
 	c.OnHTML("script#__NEXT_DATA__", func(e *colly.HTMLElement) {
-		var err error
-		if tags, err = parseStereogumTags(e.Text); err != nil {
-			log.Printf("stereogum: parse tags %s: %v", url, err)
-		}
+		tags, err = parseStereogumTags(e.Text)
 	})
-	visit(c, "stereogum", url)
-	if len(tags) == 0 {
+	if visitErr := c.Visit(url); visitErr != nil {
+		err = visitErr
+	}
+	if err != nil {
+		site.fetchFailed(url, err)
+	} else if len(tags) == 0 {
 		log.Printf("stereogum: no tags found at %s", url)
 	}
 	return tags
@@ -112,11 +116,11 @@ func makeStereogumRelease(name string, artistNames []string, link string, publis
 	return release
 }
 
-func scrapeStereogumCategory(baseURL string, labelPrefix string, releaseType models.ReleaseType, maxPages int) []*models.Release {
+func scrapeStereogumCategory(site *Site, baseURL string, labelPrefix string, releaseType models.ReleaseType, maxPages int) []*models.Release {
 	var albums []*models.Release
 	pagesFollowed := 0
 
-	c := colly.NewCollector(
+	c := newHTMLCollector(
 		colly.UserAgent(stereogumUserAgent),
 	)
 
@@ -129,7 +133,7 @@ func scrapeStereogumCategory(baseURL string, labelPrefix string, releaseType mod
 
 		h3Text := e.ChildText(`h3[class*="PostCard_title"]`)
 		artist := parseStereogumArtist(h3Text, labelPrefix, name)
-		artists := splitStereogumArtists(artist, func() []string { return fetchStereogumTags(link) })
+		artists := splitStereogumArtists(artist, func() []string { return fetchStereogumTags(site, link) })
 
 		date := strings.TrimSpace(e.ChildText(`[class*="PostCard_dateWrapper"] span`))
 
@@ -142,16 +146,17 @@ func scrapeStereogumCategory(baseURL string, labelPrefix string, releaseType mod
 	c.OnHTML(`[class*="Pagination_nextLink"]`, func(e *colly.HTMLElement) {
 		if pagesFollowed < maxPages-1 {
 			pagesFollowed++
-			visit(c, "stereogum", "https://stereogum.com"+e.Attr("href"))
+			site.visit(c, "https://stereogum.com"+e.Attr("href"))
 		}
 	})
 
-	visit(c, "stereogum", baseURL)
+	site.visit(c, baseURL)
 	return albums
 }
 
-func GetAlbumsOfTheWeek(maxPages int) []*models.Release {
+func GetAlbumsOfTheWeek(site *Site, maxPages int) []*models.Release {
 	return scrapeStereogumCategory(
+		site,
 		"https://stereogum.com/category/reviews/album-of-the-week/",
 		"Album Of The Week:",
 		models.TypeAlbum,
@@ -159,8 +164,9 @@ func GetAlbumsOfTheWeek(maxPages int) []*models.Release {
 	)
 }
 
-func GetAlbumsPremature(maxPages int) []*models.Release {
+func GetAlbumsPremature(site *Site, maxPages int) []*models.Release {
 	return scrapeStereogumCategory(
+		site,
 		"https://stereogum.com/category/reviews/premature-evaluation/",
 		"Premature Evaluation:",
 		models.TypeAlbum,

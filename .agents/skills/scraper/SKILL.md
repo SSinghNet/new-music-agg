@@ -16,17 +16,18 @@ description: Add a new release source or repair a broken scraper in internal/scr
 For a repair, change only that site's file. For a new site:
 
 1. Add a `SourceName` constant in `internal/models/release.go`.
-2. Add `internal/scraper/<site>.go` with an exported `Get...` function that returns `[]*models.Release`, and a `make<Site>Release` helper. The helper returns nil when the name, artists or date is unusable.
+2. Add `internal/scraper/<site>.go` with an exported `Get...` function that takes a `*Site` and returns `[]*models.Release`, and a `make<Site>Release` helper. The helper returns nil when the name, artists or date is unusable.
 3. Log bad input with the site name as a prefix and skip it. One bad entry must not lose the rest.
    Read titles with `onlyText`, not `ChildText`, which joins every match into one string. `onlyText` skips entries with several titles.
-4. Use `httpClient` from `scraper.go` for plain HTTP, or colly with `visit` for HTML so fetch errors are logged.
-5. Register it in `Run` in `scraper.go`. Use the per-page loop if the site is fetched one page at a time, or a single `launch` if it handles paging itself.
+4. Use `httpClient` from `scraper.go` for plain HTTP, or `newHTMLCollector` with `site.visit` for HTML. Report other fetch or decode errors with `site.fetchFailed`, so they are logged and counted in the job's `sources`. See `docs/adr/0007-per-site-results.md`.
+5. Register it in `Run` in `scraper.go`: create its `Site`, add it to `sites` and launch it. Use the per-page loop if the site is fetched one page at a time, or a single `launch` if it handles paging itself.
 
 ## Test
 
 1. Add a live test that passes the result to `checkReleases`.
-2. If parsing is more than selectors, put it in a function that takes a string and test it offline. Name the test `TestParse...` and use text copied from the real site. `TestParseNPRDescription` is an example.
-3. Run the offline tests, the site's live test and `go vet ./...`.
+2. If parsing is more than selectors, put it in a function that takes a string and test it offline. Name the test `TestParse...`, never `TestGet...`, and use text copied from the real site. `TestParseNPRDescription` is an example.
+3. Add the site to `allSources` and `workingSites` in `run_test.go`.
+4. Run the offline tests, the site's live test and `go vet ./...`.
 
 ## Site notes
 

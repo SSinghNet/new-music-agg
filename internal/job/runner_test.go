@@ -1,8 +1,13 @@
 package job
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"log"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -41,14 +46,16 @@ func (f *fakePublisher) PublishJob(_ context.Context, j events.Job) error {
 
 func (f *fakePublisher) Flush(context.Context) error { return nil }
 
+func noResults() []events.SourceResult { return nil }
+
 func scrapeNames(names ...string) ScrapeFunc {
-	return func(context.Context, int) <-chan *models.Release {
+	return func(context.Context, int) (<-chan *models.Release, func() []events.SourceResult) {
 		out := make(chan *models.Release, len(names))
 		for _, n := range names {
 			out <- &models.Release{Name: n, Artists: []string{"A"}}
 		}
 		close(out)
-		return out
+		return out, noResults
 	}
 }
 
@@ -94,7 +101,11 @@ func TestSingleJobAndShutdown(t *testing.T) {
 	pub := &fakePublisher{}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	blocked := func(context.Context, int) <-chan *models.Release { return make(chan *models.Release) }
+	blocked := func(context.Context, int) (<-chan *models.Release, func() []events.SourceResult) {
+		return make(chan *models.Release), func() []events.SourceResult {
+			return []events.SourceResult{{Source: models.SourceNPR, FailedFetches: 1, Error: "fetch feed"}}
+		}
+	}
 	r := NewRunner(ctx, pub, blocked)
 	id, err := r.Start(3)
 	if err != nil {
@@ -106,6 +117,62 @@ func TestSingleJobAndShutdown(t *testing.T) {
 	cancel()
 	r.Wait()
 	checkJobs(t, pub.jobs, id, events.JobFailed, 0, 0)
+	want := []events.SourceResult{{Source: models.SourceNPR, FailedFetches: 1, Error: "fetch feed"}}
+	if !slices.Equal(pub.jobs[1].Sources, want) {
+		t.Errorf("got sources %+v, want %+v", pub.jobs[1].Sources, want)
+	}
+}
+
+func TestFinalMessageCountsDeliveredReleasesPerSource(t *testing.T) {
+	var logs bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&logs)
+	defer log.SetOutput(previous)
+
+	scrape := func(context.Context, int) (<-chan *models.Release, func() []events.SourceResult) {
+		out := make(chan *models.Release, 4)
+		out <- &models.Release{Name: "one", Source: models.SourcePitchfork}
+		out <- &models.Release{Name: "two", Source: models.SourcePitchfork}
+		out <- &models.Release{Name: "bad", Source: models.SourcePitchfork}
+		out <- &models.Release{Name: "three", Source: models.SourceXXL}
+		close(out)
+		return out, func() []events.SourceResult {
+			return []events.SourceResult{
+				{Source: models.SourceNPR, FailedFetches: 1, Error: "fetch feed: timeout"},
+				{Source: models.SourcePitchfork},
+				{Source: models.SourceXXL},
+			}
+		}
+	}
+	pub := &fakePublisher{failName: "bad"}
+	r := NewRunner(t.Context(), pub, scrape)
+	id, err := r.Start(3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Wait()
+	checkJobs(t, pub.jobs, id, events.JobCompleted, 3, 1)
+
+	started, err := json.Marshal(pub.jobs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(started), "sources") {
+		t.Errorf("started message has sources: %s", started)
+	}
+	sources, err := json.Marshal(pub.jobs[1].Sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"source":"NPR","published":0,"failed_fetches":1,"error":"fetch feed: timeout"},` +
+		`{"source":"Pitchfork","published":2,"failed_fetches":0},` +
+		`{"source":"XXL","published":1,"failed_fetches":0}]`
+	if string(sources) != want {
+		t.Errorf("got  %s\nwant %s", sources, want)
+	}
+	if got := strings.Count(logs.String(), "failed_fetches="); got != 1 {
+		t.Errorf("logged %d sites with trouble, want 1: %s", got, logs.String())
+	}
 }
 
 func TestStartErrorReleasesLock(t *testing.T) {

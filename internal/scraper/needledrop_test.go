@@ -14,7 +14,7 @@ import (
 func TestGetNeedleDropReviews(t *testing.T) {
 	var all []*models.Release
 	for page := 1; page <= 5; page++ {
-		releases := GetNeedleDropReviews(page)
+		releases := GetNeedleDropReviews(NewSite(models.SourceNeedleDrop), page)
 		if len(releases) == 0 {
 			t.Errorf("page %d returned no releases", page)
 		}
@@ -50,7 +50,7 @@ func TestNeedleDropRetriesFailedPageOnce(t *testing.T) {
 			}))
 			defer server.Close()
 
-			releases := scrapeNeedleDropPage(server.URL)
+			releases := scrapeNeedleDropPage(NewSite(models.SourceNeedleDrop), server.URL)
 			if len(releases) != tt.wantReleases {
 				t.Errorf("got %d releases, want %d", len(releases), tt.wantReleases)
 			}
