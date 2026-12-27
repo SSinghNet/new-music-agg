@@ -7,6 +7,8 @@ updates:
     groups:
       gomod:
         patterns: ["*"]
+    ignore:
+      - dependency-name: github.com/gobwas/glob
   - package-ecosystem: docker
     directory: /
     schedule:
