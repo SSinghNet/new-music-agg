@@ -37,10 +37,10 @@ type nprEpisode struct {
 	Description string `xml:"description"`
 }
 
-func GetNewMusicFriday(maxEpisodes int) []*models.Release {
+func GetNewMusicFriday(site *Site, maxEpisodes int) []*models.Release {
 	episodes, err := fetchNPREpisodes()
 	if err != nil {
-		log.Printf("npr: %v", err)
+		site.fetchFailed(nprFeedURL, err)
 		return nil
 	}
 
@@ -78,11 +78,11 @@ func GetNewMusicFriday(maxEpisodes int) []*models.Release {
 func fetchNPREpisodes() ([]nprEpisode, error) {
 	resp, err := httpClient.Get(nprFeedURL)
 	if err != nil {
-		return nil, fmt.Errorf("fetch feed: %w", err)
+		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fetch feed: %s", resp.Status)
+		return nil, fmt.Errorf("unexpected status %s", resp.Status)
 	}
 
 	var feed struct {

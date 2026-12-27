@@ -4,10 +4,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/SSinghNet/new-music-agg/internal/models"
 )
 
 func TestGetNewMusicFriday(t *testing.T) {
-	checkReleases(t, GetNewMusicFriday(25))
+	checkReleases(t, GetNewMusicFriday(NewSite(models.SourceNPR), 25))
 }
 
 func TestParseNPRDescription(t *testing.T) {

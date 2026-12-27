@@ -1,10 +1,12 @@
 # new-music-agg
 
-Go service that scrapes new music releases and publishes them to Kafka. `POST /scrape?pages=N` (1 to 50) starts one background job.
+Go service that scrapes new music releases and publishes them to Kafka. `POST /scrape?pages=N` (1 to 50, default 1) starts one background job. See `docs/adr/0008-page-limits.md`.
+
+The final job message on `scrape-jobs` lists each site in `sources`, with its published count, failed fetches and first error. A job is `completed` if anything was published, so check `sources` for trouble with one site. See `docs/adr/0007-per-site-results.md`.
 
 - `cmd/server`: HTTP handler and shutdown
 - `internal/job`: runs one job at a time and reports its status
-- `internal/scraper`: one file per site, started from `Run` in `scraper.go`
+- `internal/scraper`: one file per site, started from `Run` in `scraper.go`. `site.go` records each site's failures
 - `internal/events`: Kafka topics, messages and producer
 - `internal/models`: the `Release` type and its key
 
@@ -23,11 +25,10 @@ Running the server needs Kafka, at `localhost:9092` unless `KAFKA_BROKERS` is se
 Offline tests:
 
 ```sh
-go test ./cmd/... ./internal/job ./internal/models
-go test ./internal/scraper -run TestParse
+go test -race -skip '^TestGet' ./...
 ```
 
-The other `internal/scraper` tests call live sites. A failure there can mean a site change or a network problem, so check which before editing code.
+The `TestGet...` tests in `internal/scraper` call live sites. A failure there can mean a site change or a network problem, so check which before editing code.
 
 ## Contracts
 

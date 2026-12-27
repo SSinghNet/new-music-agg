@@ -3,12 +3,14 @@ package scraper
 import (
 	"slices"
 	"testing"
+
+	"github.com/SSinghNet/new-music-agg/internal/models"
 )
 
 func TestGetAlbumOfTheDays(t *testing.T) {
-	all := GetAlbumOfTheDays(1)
+	all := GetAlbumOfTheDays(NewSite(models.SourceBandcamp), 1)
 	for page := 2; page <= 5; page++ {
-		all = append(all, GetAlbumOfTheDays(page)...)
+		all = append(all, GetAlbumOfTheDays(NewSite(models.SourceBandcamp), page)...)
 	}
 	checkReleases(t, all)
 }

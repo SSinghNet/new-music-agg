@@ -4,13 +4,13 @@ import (
 	"context"
 	"log"
 	"net/http"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 
+	"github.com/SSinghNet/new-music-agg/internal/events"
 	"github.com/SSinghNet/new-music-agg/internal/models"
 
 	"github.com/gocolly/colly"
@@ -19,12 +19,6 @@ import (
 var commaArtists = []string{"Tyler, The Creator", "Mandy, Indiana"}
 
 var httpClient = &http.Client{Timeout: 30 * time.Second}
-
-func recoverPanic() {
-	if v := recover(); v != nil {
-		log.Printf("scraper: panic: %v\n%s", v, debug.Stack())
-	}
-}
 
 func tagSlug(s string) string {
 	var b strings.Builder
@@ -69,48 +63,73 @@ func onlyText(e *colly.HTMLElement, site string, selector string) string {
 	return strings.Join(texts, "")
 }
 
-func visit(c *colly.Collector, site string, url string) {
-	if err := c.Visit(url); err != nil {
-		log.Printf("%s: fetch %s: %v", site, url, err)
-	}
-}
-
-func Run(ctx context.Context, pages int) <-chan *models.Release {
+func Run(ctx context.Context, pages int) (<-chan *models.Release, func() []events.SourceResult) {
 	out := make(chan *models.Release, 512)
 	var wg sync.WaitGroup
 
-	launch := func(fn func() []*models.Release) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer recoverPanic()
-			for _, r := range fn() {
+	bandcamp := NewSite(models.SourceBandcamp)
+	needleDrop := NewSite(models.SourceNeedleDrop)
+	npr := NewSite(models.SourceNPR)
+	pitchfork := NewSite(models.SourcePitchfork)
+	stereogum := NewSite(models.SourceStereogum)
+	xxl := NewSite(models.SourceXXL)
+	sites := []*Site{bandcamp, needleDrop, npr, pitchfork, stereogum, xxl}
+
+	launch := func(site *Site, fn func() []*models.Release) {
+		wg.Go(func() {
+			select {
+			case site.slots <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			releases := func() []*models.Release {
+				defer func() { <-site.slots }()
+				defer site.recoverPanic()
+				if ctx.Err() != nil {
+					return nil
+				}
+				return fn()
+			}()
+			site.addReleases(len(releases))
+			for _, r := range releases {
 				select {
 				case out <- r:
 				case <-ctx.Done():
 					return
 				}
 			}
-		}()
+		})
 	}
 
-	launch(func() []*models.Release { return GetAlbumsOfTheWeek(pages) })
-	launch(func() []*models.Release { return GetAlbumsPremature(pages) })
-	launch(func() []*models.Release { return GetNewMusicFriday(pages * 10) })
+	launch(stereogum, func() []*models.Release { return GetAlbumsOfTheWeek(stereogum, pages) })
+	launch(stereogum, func() []*models.Release { return GetAlbumsPremature(stereogum, pages) })
+	launch(npr, func() []*models.Release { return GetNewMusicFriday(npr, pages*10) })
 
 	for i := range pages {
 		page := i + 1
-		launch(func() []*models.Release { return GetAlbumOfTheDays(page) })
-		launch(func() []*models.Release { return GetAlbums(page) })
-		launch(func() []*models.Release { return GetTracks(page) })
-		launch(func() []*models.Release { return GetBangers(page, 12) })
-		launch(func() []*models.Release { return GetNeedleDropReviews(page) })
+		launch(bandcamp, func() []*models.Release { return GetAlbumOfTheDays(bandcamp, page) })
+		launch(pitchfork, func() []*models.Release { return GetAlbums(pitchfork, page) })
+		launch(pitchfork, func() []*models.Release { return GetTracks(pitchfork, page) })
+		launch(xxl, func() []*models.Release { return GetBangers(xxl, page, 12) })
+		launch(needleDrop, func() []*models.Release { return GetNeedleDropReviews(needleDrop, page) })
 	}
 
 	go func() {
 		wg.Wait()
+		if ctx.Err() == nil {
+			for _, site := range sites {
+				site.finish()
+			}
+		}
 		close(out)
 	}()
 
-	return out
+	results := func() []events.SourceResult {
+		all := make([]events.SourceResult, len(sites))
+		for i, site := range sites {
+			all[i] = site.result()
+		}
+		return all
+	}
+	return out, results
 }

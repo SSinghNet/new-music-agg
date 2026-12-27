@@ -71,10 +71,10 @@ func makeBandcampRelease(name string, artistNames []string, publishDate string, 
 	return release
 }
 
-func GetAlbumOfTheDays(page int) []*models.Release {
+func GetAlbumOfTheDays(site *Site, page int) []*models.Release {
 	var albums []*models.Release
 
-	c := colly.NewCollector()
+	c := newHTMLCollector()
 	c.OnHTML(".list-article.aotd:not(.ft-latest-article)", func(e *colly.HTMLElement) {
 		link := "https://daily.bandcamp.com" + e.ChildAttr("a", "href")
 		info := strings.Split(e.ChildText(".article-info-text"), "·")
@@ -95,7 +95,7 @@ func GetAlbumOfTheDays(page int) []*models.Release {
 			albums = append(albums, r)
 		}
 	})
-	visit(c, "bandcamp", "https://daily.bandcamp.com/album-of-the-day?page="+strconv.Itoa(page))
+	site.visit(c, "https://daily.bandcamp.com/album-of-the-day?page="+strconv.Itoa(page))
 
 	return albums
 }

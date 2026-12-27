@@ -39,6 +39,15 @@ type Job struct {
 	Errors    int64     `json:"errors"`
 	Error     string    `json:"error,omitempty"`
 	Timestamp time.Time `json:"timestamp"`
+
+	Sources []SourceResult `json:"sources,omitempty"`
+}
+
+type SourceResult struct {
+	Source        models.SourceName `json:"source"`
+	Published     int64             `json:"published"`
+	FailedFetches int64             `json:"failed_fetches"`
+	Error         string            `json:"error,omitempty"`
 }
 
 type Publisher interface {

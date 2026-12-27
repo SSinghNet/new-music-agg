@@ -62,11 +62,11 @@ func fetchXXLPage(url string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-func GetBangers(page int, perPage int) []*models.Release {
+func GetBangers(site *Site, page int, perPage int) []*models.Release {
 	url := fmt.Sprintf("https://www.xxlmag.com/rest/carbon/filter/main/tags/bangers/page/%d/offset/%d/", page, perPage*(page-1))
 	bodyBytes, err := fetchXXLPage(url)
 	if err != nil {
-		log.Printf("xxl: fetch page %d: %v", page, err)
+		site.fetchFailed(url, err)
 		return nil
 	}
 
@@ -89,9 +89,21 @@ func GetBangers(page int, perPage int) []*models.Release {
 
 	var xxl xxlResponse
 	if err := json.Unmarshal(bodyBytes, &xxl); err != nil {
-		log.Printf("xxl: unmarshal page %d: %v", page, err)
+		site.fetchFailed(url, fmt.Errorf("decode listing: %w", err))
 		return nil
 	}
+
+	entries, roundups := 0, 0
+	for _, v := range xxl.L1.L2.Data {
+		title := v.L3.L4.Title
+		if title != "" {
+			entries++
+		}
+		if strings.Contains(title, "Songs") || strings.Contains(title, "Projects") {
+			roundups++
+		}
+	}
+	site.addListing(entries, roundups)
 
 	var releases []*models.Release
 	for _, v := range xxl.L1.L2.Data {
@@ -99,19 +111,19 @@ func GetBangers(page int, perPage int) []*models.Release {
 		publishDate := v.L3.L4.PublishDate
 		u := v.L3.L4.Url
 		if strings.Contains(title, "Songs") {
-			releases = append(releases, getBangersTracks(u, publishDate)...)
+			releases = append(releases, getBangersTracks(site, u, publishDate)...)
 		} else if strings.Contains(title, "Projects") {
-			releases = append(releases, getBangersAlbums(u, publishDate)...)
+			releases = append(releases, getBangersAlbums(site, u, publishDate)...)
 		}
 	}
 
 	return releases
 }
 
-func getBangersTracks(url string, publishDate string) []*models.Release {
+func getBangersTracks(site *Site, url string, publishDate string) []*models.Release {
 	var tracks []*models.Release
 
-	c := colly.NewCollector()
+	c := newHTMLCollector()
 	c.OnHTML("h3", func(h *colly.HTMLElement) {
 		re := regexp.MustCompile(`^(.+?)(?:'s|')?\s*"([^"]+?)"(?:\s*[Ff]eaturing.*)?$`)
 		match := re.FindStringSubmatch(h.Text)
@@ -122,22 +134,22 @@ func getBangersTracks(url string, publishDate string) []*models.Release {
 			}
 		}
 	})
-	visit(c, "xxl", url)
+	site.visit(c, url)
 
 	return tracks
 }
 
-func getBangersAlbums(url string, publishDate string) []*models.Release {
+func getBangersAlbums(site *Site, url string, publishDate string) []*models.Release {
 	var albums []*models.Release
 
-	c := colly.NewCollector()
+	c := newHTMLCollector()
 	c.OnHTML(".list-post-right header", func(h *colly.HTMLElement) {
 		r := makeXXLRelease(onlyText(h, "xxl", "h2"), h.ChildText("small"), publishDate, url, models.TypeAlbum)
 		if r != nil {
 			albums = append(albums, r)
 		}
 	})
-	visit(c, "xxl", url)
+	site.visit(c, url)
 
 	return albums
 }

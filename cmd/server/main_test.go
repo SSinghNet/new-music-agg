@@ -16,13 +16,14 @@ func TestScrape(t *testing.T) {
 		wantStatus           int
 		wantPages            int
 	}{
-		{"default pages", "POST", "/scrape", nil, http.StatusAccepted, 50},
+		{"default pages", "POST", "/scrape", nil, http.StatusAccepted, 1},
 		{"custom pages", "POST", "/scrape?pages=2", nil, http.StatusAccepted, 2},
+		{"most pages", "POST", "/scrape?pages=50", nil, http.StatusAccepted, 50},
 		{"zero pages", "POST", "/scrape?pages=0", nil, http.StatusBadRequest, 0},
 		{"too many pages", "POST", "/scrape?pages=51", nil, http.StatusBadRequest, 0},
 		{"non-numeric pages", "POST", "/scrape?pages=x", nil, http.StatusBadRequest, 0},
-		{"already running", "POST", "/scrape", job.ErrRunning, http.StatusConflict, 50},
-		{"kafka down", "POST", "/scrape", errors.New("down"), http.StatusServiceUnavailable, 50},
+		{"already running", "POST", "/scrape", job.ErrRunning, http.StatusConflict, 1},
+		{"kafka down", "POST", "/scrape", errors.New("down"), http.StatusServiceUnavailable, 1},
 		{"wrong method", "GET", "/scrape", nil, http.StatusMethodNotAllowed, 0},
 	}
 	for _, tt := range tests {

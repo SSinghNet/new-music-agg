@@ -18,7 +18,10 @@ import (
 	"github.com/SSinghNet/new-music-agg/internal/scraper"
 )
 
-const maxPages = 50
+const (
+	defaultPages = 1
+	maxPages     = 50
+)
 
 func main() {
 	kafka, err := events.NewKafka(strings.Split(envOr("KAFKA_BROKERS", "localhost:9092"), ","))
@@ -61,7 +64,7 @@ func main() {
 func newHandler(start func(pages int) (string, error)) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /scrape", func(w http.ResponseWriter, r *http.Request) {
-		pages := maxPages
+		pages := defaultPages
 		if v := r.URL.Query().Get("pages"); v != "" {
 			n, err := strconv.Atoi(v)
 			if err != nil || n < 1 || n > maxPages {

@@ -77,14 +77,14 @@ func makeNeedleDropRelease(title string, classes string, publishDate string, lin
 	}
 }
 
-func GetNeedleDropReviews(page int) []*models.Release {
-	return scrapeNeedleDropPage("https://theneedledrop.com/album-reviews/page/" + strconv.Itoa(page) + "/")
+func GetNeedleDropReviews(site *Site, page int) []*models.Release {
+	return scrapeNeedleDropPage(site, "https://theneedledrop.com/album-reviews/page/"+strconv.Itoa(page)+"/")
 }
 
-func scrapeNeedleDropPage(url string) []*models.Release {
+func scrapeNeedleDropPage(site *Site, url string) []*models.Release {
 	var albums []*models.Release
 
-	c := colly.NewCollector()
+	c := newHTMLCollector()
 	c.AllowURLRevisit = true
 	c.SetRequestTimeout(30 * time.Second)
 	c.OnHTML(".post_item .blog__item.tag-album-reviews", func(e *colly.HTMLElement) {
@@ -98,13 +98,14 @@ func scrapeNeedleDropPage(url string) []*models.Release {
 			albums = append(albums, r)
 		}
 	})
-	for attempt := 1; attempt <= needleDropMaxAttempts; attempt++ {
+	for attempt := 1; attempt < needleDropMaxAttempts; attempt++ {
 		err := c.Visit(url)
 		if err == nil {
-			break
+			return albums
 		}
 		log.Printf("needledrop: fetch %s attempt %d: %v", url, attempt, err)
 	}
+	site.visit(c, url)
 
 	return albums
 }

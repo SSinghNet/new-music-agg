@@ -5,12 +5,14 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
+
+	"github.com/SSinghNet/new-music-agg/internal/models"
 )
 
 func TestGetBangers(t *testing.T) {
-	all := GetBangers(1, 12)
+	all := GetBangers(NewSite(models.SourceXXL), 1, 12)
 	for page := 2; page <= 5; page++ {
-		all = append(all, GetBangers(page, 12)...)
+		all = append(all, GetBangers(NewSite(models.SourceXXL), page, 12)...)
 	}
 	checkReleases(t, all)
 }

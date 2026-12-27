@@ -10,11 +10,11 @@ import (
 )
 
 func TestGetAlbumsOfTheWeek(t *testing.T) {
-	checkReleases(t, GetAlbumsOfTheWeek(5))
+	checkReleases(t, GetAlbumsOfTheWeek(NewSite(models.SourceStereogum), 5))
 }
 
 func TestGetAlbumsPremature(t *testing.T) {
-	checkReleases(t, GetAlbumsPremature(5))
+	checkReleases(t, GetAlbumsPremature(NewSite(models.SourceStereogum), 5))
 }
 
 func TestParseStereogumArtist(t *testing.T) {
@@ -92,7 +92,7 @@ func TestParseStereogumSkipsHeadlinesWithSeveralTitles(t *testing.T) {
 	defer srv.Close()
 
 	var got []string
-	for _, r := range scrapeStereogumCategory(srv.URL, "Premature Evaluation:", models.TypeAlbum, 1) {
+	for _, r := range scrapeStereogumCategory(NewSite(models.SourceStereogum), srv.URL, "Premature Evaluation:", models.TypeAlbum, 1) {
 		got = append(got, r.Artists[0]+" - "+r.Name)
 	}
 	want := []string{"Zach Bryan - Zach Bryan", "Taylor Swift - The Life Of A Showgirl"}
