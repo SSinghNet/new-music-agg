@@ -118,6 +118,8 @@ func parseNPRDescription(description string) []*models.Release {
 	add := func(artists, name string) {
 		if r := makeNPRRelease(name, splitNPRArtists(artists)); r != nil {
 			albums = append(albums, r)
+		} else {
+			log.Printf("npr: skipped entry with artist %q and title %q", artists, name)
 		}
 	}
 
@@ -153,6 +155,8 @@ func parseNPRDescription(description string) []*models.Release {
 		} else if artist, name, ok := strings.Cut(entry, ","); ok {
 			name = nprNoteRe.ReplaceAllString(name, "")
 			add(artist, strings.Trim(name, ` '‘’"“”`))
+		} else {
+			log.Printf("npr: unexpected album format %q", shortPrintable(entry))
 		}
 	}
 	return albums

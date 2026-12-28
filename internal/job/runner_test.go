@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -186,4 +187,21 @@ func TestStartErrorReleasesLock(t *testing.T) {
 		t.Fatalf("lock not released: %v", err)
 	}
 	r.Wait()
+}
+
+func TestShutdownStillPublishesScrapedReleases(t *testing.T) {
+	names := make([]string, 100)
+	for i := range names {
+		names[i] = strconv.Itoa(i)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	pub := &fakePublisher{}
+	r := NewRunner(ctx, pub, scrapeNames(names...))
+	id, err := r.Start(3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Wait()
+	checkJobs(t, pub.jobs, id, events.JobFailed, 100, 0)
 }

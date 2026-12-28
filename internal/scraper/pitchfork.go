@@ -29,6 +29,7 @@ func makePitchforkRelease(name string, artistNames []string, publishDate string,
 		}
 	}
 	if len(release.Artists) == 0 {
+		log.Printf("pitchfork: skipped %q without an artist", release.Name)
 		return nil
 	}
 
