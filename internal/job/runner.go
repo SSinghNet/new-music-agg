@@ -67,27 +67,32 @@ func (r *Runner) run(j events.Job) {
 	pubCtx := context.WithoutCancel(r.ctx)
 	releases, results := r.scrape(r.ctx, j.Pages)
 
+	publish := func(rel *models.Release) {
+		e := events.Release{ID: rel.Key(), JobID: j.JobID, Release: rel, ScrapedAt: time.Now().UTC()}
+		r.pub.PublishRelease(pubCtx, e, func(err error) {
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				log.Printf("job %s: publish %q: %v", j.JobID, rel.Name, err)
+				failed++
+				return
+			}
+			published++
+			publishedBySource[rel.Source]++
+		})
+	}
+
 loop:
 	for {
 		select {
 		case <-r.ctx.Done():
+			publishScraped(releases, publish)
 			break loop
 		case rel, ok := <-releases:
 			if !ok {
 				break loop
 			}
-			e := events.Release{ID: rel.Key(), JobID: j.JobID, Release: rel, ScrapedAt: time.Now().UTC()}
-			r.pub.PublishRelease(pubCtx, e, func(err error) {
-				mu.Lock()
-				defer mu.Unlock()
-				if err != nil {
-					log.Printf("job %s: publish %q: %v", j.JobID, rel.Name, err)
-					failed++
-					return
-				}
-				published++
-				publishedBySource[rel.Source]++
-			})
+			publish(rel)
 		}
 	}
 
@@ -128,6 +133,20 @@ loop:
 		}
 	}
 	log.Printf("job %s: %s, published=%d errors=%d %s", j.JobID, j.Status, j.Published, j.Errors, j.Error)
+}
+
+func publishScraped(releases <-chan *models.Release, publish func(*models.Release)) {
+	for {
+		select {
+		case rel, ok := <-releases:
+			if !ok {
+				return
+			}
+			publish(rel)
+		default:
+			return
+		}
+	}
 }
 
 func (r *Runner) publishStatus(j events.Job) error {
