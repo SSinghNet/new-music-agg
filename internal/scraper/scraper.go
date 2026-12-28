@@ -18,7 +18,20 @@ import (
 
 var commaArtists = []string{"Tyler, The Creator", "Mandy, Indiana"}
 
-var httpClient = &http.Client{Timeout: 30 * time.Second}
+const maxResponseBytes = 32 << 20
+
+var httpClient = &http.Client{Timeout: 30 * time.Second, Transport: limitedTransport{}}
+
+type limitedTransport struct{}
+
+func (limitedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body = http.MaxBytesReader(nil, resp.Body, maxResponseBytes)
+	return resp, nil
+}
 
 func tagSlug(s string) string {
 	var b strings.Builder
@@ -59,6 +72,9 @@ func onlyText(e *colly.HTMLElement, site string, selector string) string {
 	if len(texts) > 1 {
 		log.Printf("%s: skipped entry with several titles %q", site, texts)
 		return ""
+	}
+	if len(texts) == 0 {
+		log.Printf("%s: skipped entry without a title %q", site, shortPrintable(e.Text))
 	}
 	return strings.Join(texts, "")
 }

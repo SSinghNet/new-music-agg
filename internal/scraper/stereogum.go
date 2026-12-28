@@ -100,6 +100,7 @@ func makeStereogumRelease(name string, artistNames []string, link string, publis
 		}
 	}
 	if len(release.Artists) == 0 {
+		log.Printf("stereogum: skipped %q without an artist", release.Name)
 		return nil
 	}
 
