@@ -2,6 +2,7 @@ package scraper
 
 import (
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/gocolly/colly"
 )
+
+const variousArtists = "Various Artists"
 
 func makePitchforkRelease(name string, artistNames []string, publishDate string, link string, special string, releaseType models.ReleaseType) *models.Release {
 	release := &models.Release{}
@@ -56,20 +59,30 @@ func makePitchforkRelease(name string, artistNames []string, publishDate string,
 func GetAlbums(site *Site, page int) []*models.Release {
 	c := newHTMLCollector()
 	var albums []*models.Release
+	compilations := map[*models.Release]bool{}
 	c.OnHTML(".summary-item", func(e *colly.HTMLElement) {
 		name := onlyText(e, "pitchfork", ".summary-item__hed")
 		artists := strings.Split(e.ChildText(".summary-item__sub-hed"), "/")
 		publishDate := e.ChildText(".summary-item__publish-date")
 		link := e.ChildAttr(".summary-item__hed-link", "href")
 		best := e.ChildText("[class^='SummaryItemReviewLabelWrapper-']")
+		compilation := strings.TrimSpace(strings.Join(artists, "")) == ""
+		if compilation {
+			artists = []string{variousArtists}
+		}
 
 		r := makePitchforkRelease(name, artists, publishDate, link, best, models.TypeAlbum)
 		if r != nil {
+			compilations[r] = compilation
 			albums = append(albums, r)
 		}
 	})
 	site.visit(c, "https://pitchfork.com/reviews/albums/?page="+strconv.Itoa(page))
 
+	if len(albums) > 0 && !slices.ContainsFunc(albums, func(r *models.Release) bool { return !compilations[r] }) {
+		log.Printf("pitchfork: skipped page %d, because none of its %d albums has an artist", page, len(albums))
+		return nil
+	}
 	return albums
 }
 

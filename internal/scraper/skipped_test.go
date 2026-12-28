@@ -40,7 +40,7 @@ func TestSkippedEntriesAreLogged(t *testing.T) {
 		scrape     func() []*models.Release
 		want       string
 	}{
-		{"Pitchfork compilation", pitchforkHost, pitchforkEntry("Beirut City Pop", ""), pitchfork, `skipped "Beirut City Pop" without an artist`},
+		{"Pitchfork page without any artist", pitchforkHost, pitchforkEntry("Beirut City Pop", ""), pitchfork, "none of its 1 albums has an artist"},
 		{"Pitchfork without a title", pitchforkHost, pitchforkEntry("", "Artist"), pitchfork, "skipped entry without a title"},
 		{"Stereogum without a title", stereogumHost, stereogumEntry("Premature Evaluation: Artist"), stereogum, "skipped entry without a title"},
 		{"Stereogum without an artist", stereogumHost, stereogumEntry("Premature Evaluation: <em>Title</em>"), stereogum, `skipped "Title" without an artist`},
