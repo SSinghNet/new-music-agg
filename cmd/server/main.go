@@ -38,6 +38,8 @@ func main() {
 		Addr:              ":" + envOr("PORT", "8080"),
 		Handler:           newHandler(runner.Start),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
 	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
