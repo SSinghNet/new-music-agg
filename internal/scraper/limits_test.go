@@ -124,8 +124,7 @@ func TestRequestsStayOnTheSite(t *testing.T) {
 
 func TestPublishedLinksStayOnTheSite(t *testing.T) {
 	needleDropPage := func(href string) roundTripFunc {
-		return htmlPage(`<li class="post_item"><div class="blog__item post tag-album-reviews"><time class="gh-card-date" datetime="2026-11-20"></time>
-			<div class="title"><h3><a href="` + href + `">Artist - Title</a></h3></div></div></li>`)
+		return needleDropFeed(needleDropItem("Artist - Title", "Fri, 20 Nov 2026 15:05:27 GMT", href, "Album Reviews"))
 	}
 	pitchforkPage := func(href string) roundTripFunc {
 		return htmlPage(`<div class="summary-item"><a class="summary-item__hed-link" href="` + href + `"><h3 class="summary-item__hed">Title</h3></a>
@@ -136,7 +135,7 @@ func TestPublishedLinksStayOnTheSite(t *testing.T) {
 	}
 	bandcamp := func(site *Site) []*models.Release { return GetAlbumOfTheDays(site, 1) }
 	pitchfork := func(site *Site) []*models.Release { return GetAlbums(site, 1) }
-	needleDrop := func(site *Site) []*models.Release { return GetNeedleDropReviews(site, 1) }
+	needleDrop := func(site *Site) []*models.Release { return GetNeedleDropReviews(site) }
 
 	tests := []struct {
 		name   string
@@ -149,7 +148,7 @@ func TestPublishedLinksStayOnTheSite(t *testing.T) {
 		{"Bandcamp with a user", models.SourceBandcamp, bandcamp, bandcampPage("@other.test/x"), []string{"https://daily.bandcamp.com/@other.test/x"}},
 		{"Pitchfork", models.SourcePitchfork, pitchfork, pitchforkPage("/reviews/a/"), []string{"https://pitchfork.com/reviews/a/"}},
 		{"Pitchfork with a longer host", models.SourcePitchfork, pitchfork, pitchforkPage(".other.test/x"), []string{"https://pitchfork.com/.other.test/x"}},
-		{"Needle Drop", models.SourceNeedleDrop, needleDrop, needleDropPage("/album-reviews/a/"), []string{"https://theneedledrop.com/album-reviews/a/"}},
+		{"Needle Drop", models.SourceNeedleDrop, needleDrop, needleDropPage("https://theneedledrop.com/album-reviews/a/"), []string{"https://theneedledrop.com/album-reviews/a/"}},
 		{"Needle Drop with another host", models.SourceNeedleDrop, needleDrop, needleDropPage("https://other.test/x"), nil},
 		{"Needle Drop with a script", models.SourceNeedleDrop, needleDrop, needleDropPage("javascript:alert(1)"), nil},
 	}
@@ -209,8 +208,8 @@ func TestPageWithTooManyEntriesIsCutAndReported(t *testing.T) {
 	}{
 		{"Bandcamp", models.SourceBandcamp, htmlPage(strings.Repeat(bandcampCard("Title"), listed)),
 			func(s *Site) []*models.Release { return GetAlbumOfTheDays(s, 1) }, 1},
-		{"Needle Drop", models.SourceNeedleDrop, htmlPage(strings.Repeat(page(needleDropHost), listed)),
-			func(s *Site) []*models.Release { return GetNeedleDropReviews(s, 1) }, 1},
+		{"Needle Drop", models.SourceNeedleDrop, needleDropFeed(strings.Repeat(needleDropItem("Artist - Title", "Fri, 20 Nov 2026 15:05:27 GMT", "https://theneedledrop.com/a/", "Album Reviews"), listed)),
+			func(s *Site) []*models.Release { return GetNeedleDropReviews(s) }, 1},
 		{"Pitchfork albums", models.SourcePitchfork, htmlPage(strings.Repeat(page(pitchforkHost), listed)),
 			func(s *Site) []*models.Release { return GetAlbums(s, 1) }, 1},
 		{"Pitchfork tracks", models.SourcePitchfork, htmlPage(strings.Repeat(page(pitchforkHost), listed)),

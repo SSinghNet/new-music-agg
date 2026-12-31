@@ -65,7 +65,7 @@ func GetAlbums(site *Site, page int) []*models.Release {
 			return
 		}
 		name := onlyText(e, "pitchfork", ".summary-item__hed")
-		artists := strings.Split(e.ChildText(".summary-item__sub-hed"), "/")
+		artists := strings.Split(collapseSpace(e.ChildText(".summary-item__sub-hed")), " / ")
 		publishDate := e.ChildText(".summary-item__publish-date")
 		link := e.ChildAttr(".summary-item__hed-link", "href")
 		best := e.ChildText("[class^='SummaryItemReviewLabelWrapper-']")
@@ -97,7 +97,7 @@ func GetTracks(site *Site, page int) []*models.Release {
 			return
 		}
 		name := onlyText(e, "pitchfork", ".summary-item__hed")
-		artists := strings.Split(e.ChildText(".summary-item__sub-hed"), "/")
+		artists := strings.Split(collapseSpace(e.ChildText(".summary-item__sub-hed")), " / ")
 		publishDate := e.ChildText(".summary-item__publish-date")
 		link := e.ChildAttr(".summary-item__hed-link", "href")
 		best := e.ChildText("[class^='SummaryItemReviewLabelWrapper-']")

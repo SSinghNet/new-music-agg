@@ -136,7 +136,7 @@ func scrapeStereogumCategory(site *Site, baseURL string, labelPrefix string, rel
 			return
 		}
 
-		h3Text := e.ChildText(`h3[class*="PostCard_title"]`)
+		h3Text := collapseSpace(e.ChildText(`h3[class*="PostCard_title"]`))
 		artist := parseStereogumArtist(h3Text, labelPrefix, name)
 		artists := splitStereogumArtists(artist, func() []string { return fetchStereogumTags(site, link) })
 

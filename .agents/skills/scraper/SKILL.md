@@ -18,6 +18,7 @@ For a repair, change only that site's file. For a new site:
 1. Add a `SourceName` constant in `internal/models/release.go`, and its host to `siteHosts` in `internal/scraper/site.go`. Requests to other hosts are refused.
 2. Add `internal/scraper/<site>.go` with an exported `Get...` function that takes a `*Site` and returns `[]*models.Release`, and a `make<Site>Release` helper. The helper returns nil when the name, artists or date is unusable.
 3. Log bad input with the site name as a prefix and skip it. One bad entry must not lose the rest.
+   Collapse whitespace in names and artists with `collapseSpace`, because `Release.Key()` does not. `onlyText` already does.
    Read titles with `onlyText`, not `ChildText`, which joins every match into one string. `onlyText` skips entries with several titles.
 4. Use `site.get` for plain HTTP, or `newHTMLCollector` with `site.visit` for HTML. Build links with `linkOn`, and stop at `site.overEntryLimit`. Report other fetch or decode errors with `site.fetchFailed`, so they are logged and counted in the job's `sources`. See `docs/adr/0007-per-site-results.md`.
 5. Register it in `Run` in `scraper.go`: create its `Site`, add it to `sites` and launch it. Use the per-page loop if the site is fetched one page at a time, or a single `launch` if it handles paging itself.
@@ -31,9 +32,10 @@ For a repair, change only that site's file. For a new site:
 
 ## Site notes
 
-- Pitchfork, Bandcamp, XXL and The Needle Drop pages start at 1.
+- Pitchfork, Bandcamp and XXL pages start at 1.
 - XXL results are selected by the offset in the URL, not the page number. The offset for page 1 is 0.
 - Stereogum follows next-page links up to the page limit. Artist text with a separator is split using the article's tags. See `docs/adr/0006-band-names-with-separators.md`.
-- NPR and XXL have no artist tags, so band names are kept whole by rules. See `docs/adr/0006-band-names-with-separators.md`.
-- NPR descriptions list albums as `Artist, 'Title'`, as an unquoted `Artist, Title` bullet, or with the title on the line after a timestamped artist. Text after the closing quote is ignored. See `docs/adr/0004-npr-podcast-feed.md`.
+- NPR, XXL, Bandcamp and Pitchfork have no artist tags, so band names are kept whole by rules. See `docs/adr/0006-band-names-with-separators.md`.
+- NPR descriptions list albums as `Artist, 'Title'`, as an unquoted `Artist, Title` bullet, with the title on the line after a timestamped artist, on the line after `Album No. 1`, or as a bold artist and an italic title. Text after the closing quote is ignored. See `docs/adr/0004-npr-podcast-feed.md`.
 - The Needle Drop titles are `Artist - Title`, or `TND Staff Album Review: 'Title' by Artist`. Other titles, such as `Artist's Title is NOT GOOD`, are logged and skipped. Joint artists are split using the post's tags. See `docs/adr/0005-needle-drop-artist-tags.md`.
+- The Needle Drop is read from the feed of its album reviews, which has only the newest 15. `pages` has no effect on it.

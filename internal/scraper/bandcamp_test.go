@@ -30,6 +30,12 @@ func TestParseBandcampTitle(t *testing.T) {
 		{"Donwill & The Expert, “Title”", []string{"Donwill", "The Expert"}, "Title"},
 		{"Fat Ray x Raphy, “Santa Rosa”", []string{"Fat Ray", "Raphy"}, "Santa Rosa"},
 		{"Michael Christmas, Chris Crack & Girl Talk, “Don’t Come To My House Sharing Your Location”", []string{"Michael Christmas", "Chris Crack", "Girl Talk"}, "Don't Come To My House Sharing Your Location"},
+		{"Tyler, The Creator, “Title”", []string{"Tyler, The Creator"}, "Title"},
+		{"Mandy, Indiana & Fat Ray, “Title”", []string{"Mandy, Indiana", "Fat Ray"}, "Title"},
+		{"Another Planet (Phiik & Lungs) & steel tipped dove, “Title”", []string{"Another Planet (Phiik & Lungs)", "steel tipped dove"}, "Title"},
+		{"One (Two, Three and Four) x Five, “Title”", []string{"One (Two, Three and Four)", "Five"}, "Title"},
+		{"One :( & Two, “Title”", []string{"One :(", "Two"}, "Title"},
+		{"One\n  Two\u00a0and Three, “Two\n   Lines”", []string{"One Two", "Three"}, "Two Lines"},
 	}
 	for _, tt := range tests {
 		artists, name, ok := parseBandcampTitle(tt.title)

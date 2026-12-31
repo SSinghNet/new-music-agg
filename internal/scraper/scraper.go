@@ -25,6 +25,8 @@ func (s *Site) get(target string) (*http.Response, error) {
 	return client.Get(target)
 }
 
+func collapseSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
+
 func tagSlug(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(s) {
@@ -56,7 +58,7 @@ func appendArtist(artists []string, artist string) []string {
 func onlyText(e *colly.HTMLElement, site string, selector string) string {
 	var texts []string
 	e.ForEach(selector, func(_ int, match *colly.HTMLElement) {
-		text := strings.TrimSpace(match.Text)
+		text := collapseSpace(match.Text)
 		if text != "" && !slices.Contains(texts, text) {
 			texts = append(texts, text)
 		}
@@ -116,6 +118,7 @@ func Run(ctx context.Context, pages int) (<-chan *models.Release, func() []event
 
 	launch(stereogum, func() []*models.Release { return GetAlbumsOfTheWeek(stereogum, pages) })
 	launch(stereogum, func() []*models.Release { return GetAlbumsPremature(stereogum, pages) })
+	launch(needleDrop, func() []*models.Release { return GetNeedleDropReviews(needleDrop) })
 	launch(npr, func() []*models.Release { return GetNewMusicFriday(npr, pages*10) })
 
 	for i := range pages {
@@ -124,7 +127,6 @@ func Run(ctx context.Context, pages int) (<-chan *models.Release, func() []event
 		launch(pitchfork, func() []*models.Release { return GetAlbums(pitchfork, page) })
 		launch(pitchfork, func() []*models.Release { return GetTracks(pitchfork, page) })
 		launch(xxl, func() []*models.Release { return GetBangers(xxl, page, 12) })
-		launch(needleDrop, func() []*models.Release { return GetNeedleDropReviews(needleDrop, page) })
 	}
 
 	go func() {

@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/SSinghNet/new-music-agg/internal/models"
 
@@ -19,10 +18,8 @@ var bandcampArtistSplitRe = regexp.MustCompile(`\s*[,&]\s*|\s+(?:and|x)\s+`)
 func normalizeTitle(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
-	for _, r := range s {
+	for _, r := range collapseSpace(s) {
 		switch {
-		case unicode.IsSpace(r):
-			b.WriteByte(' ')
 		case r == '“' || r == '”':
 			b.WriteByte('"')
 		case r == '‘' || r == '’':
@@ -34,16 +31,26 @@ func normalizeTitle(s string) string {
 	return b.String()
 }
 
+func splitBandcampArtists(text string) []string {
+	var artists []string
+	start := 0
+	for _, separator := range bandcampArtistSplitRe.FindAllStringIndex(text, -1) {
+		part := text[start:separator[0]]
+		if strings.Count(part, "(") > strings.Count(part, ")") && strings.Contains(text[separator[1]:], ")") {
+			continue
+		}
+		artists = appendArtist(artists, part)
+		start = separator[1]
+	}
+	return appendArtist(artists, text[start:])
+}
+
 func parseBandcampTitle(title string) (artists []string, name string, ok bool) {
 	match := bandcampTitleRe.FindStringSubmatch(normalizeTitle(title))
 	if match == nil {
 		return nil, "", false
 	}
-	for _, a := range bandcampArtistSplitRe.Split(match[1], -1) {
-		if a = strings.TrimSpace(a); a != "" {
-			artists = append(artists, a)
-		}
-	}
+	artists = splitBandcampArtists(match[1])
 	return artists, match[2], len(artists) > 0
 }
 

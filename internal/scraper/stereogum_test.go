@@ -2,6 +2,7 @@ package scraper
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/SSinghNet/new-music-agg/internal/models"
@@ -92,5 +93,14 @@ func TestParseStereogumSkipsHeadlinesWithSeveralTitles(t *testing.T) {
 	want := []string{"Zach Bryan - Zach Bryan", "Taylor Swift - The Life Of A Showgirl"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestParseStereogumCollapsesWhitespace(t *testing.T) {
+	card := strings.Replace(stereogumCard("Two\n  Shell"), "Title</em>", "Two\n   Lines</em>", 1)
+	replaceTransport(t, map[string]roundTripFunc{stereogumHost: htmlPage(card)})
+	got := GetAlbumsOfTheWeek(NewSite(models.SourceStereogum), 1)
+	if len(got) != 1 || got[0].Name != "Two Lines" || !slices.Equal(got[0].Artists, []string{"Two Shell"}) {
+		t.Errorf("got %+v", got)
 	}
 }
