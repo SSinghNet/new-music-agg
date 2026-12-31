@@ -33,6 +33,8 @@ func (limitedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
+func collapseSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
+
 func tagSlug(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(s) {
@@ -64,7 +66,7 @@ func appendArtist(artists []string, artist string) []string {
 func onlyText(e *colly.HTMLElement, site string, selector string) string {
 	var texts []string
 	e.ForEach(selector, func(_ int, match *colly.HTMLElement) {
-		text := strings.TrimSpace(match.Text)
+		text := collapseSpace(match.Text)
 		if text != "" && !slices.Contains(texts, text) {
 			texts = append(texts, text)
 		}

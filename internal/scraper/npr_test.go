@@ -43,6 +43,35 @@ func TestParseNPRDescription(t *testing.T) {
 			`- MOLIY, 'BADDIES <3 MOLIY'<br/><br/>(34:52) The Lightning Round<br/><br/>- Wyatt Flores, 'Scared of Heights'<br>- Ed Askew, 'The Final Painting'<br/><br/>Sample the albums and see our <a href="x"target="_blank">Long List</a> of notable releases on NPR.org.`,
 			[]string{"MOLIY: BADDIES <3 MOLIY", "Wyatt Flores: Scared of Heights", "Ed Askew: The Final Painting"},
 		},
+		{
+			"bold artist and italic title without a bullet",
+			`Dove Ellis. Tom Smith.<br/><br/>The Starting 5:<br/><br/><strong>Dove Ellis</strong>, <em>Blizzard</em><br/><br/>` +
+				`<strong>Tom Smith</strong>, <em>There Isn’t, There Is</em><br/><br/><strong>HTRK</strong>, <em>String of Hearts (Songs of HTRK)</em><br/><br/>` +
+				`<em>See our long list, and more on </em><a href="x"><em>npr.org</em></a><em>.</em><br/>Credits:<br/><strong>Host</strong>, <em>Nope</em>`,
+			[]string{"Dove Ellis: Blizzard", "Tom Smith: There Isn’t, There Is", "HTRK: String of Hearts (Songs of HTRK)"},
+		},
+		{
+			"bold artist and italic title with a bullet",
+			`- <strong>Snocaps (Katie and Allison)</strong>, <em>s/t </em>(<a href="x">Stream</a>)<br/><br/>- <strong>The Charlatans</strong>, <em>We Are Love</em><br/><br/>` +
+				`• <strong>keiyaA</strong>, <em>hooke's law</em> (<a href="x">Stream</a>)<ul><li><strong>Hilary Woods</strong>, <em>Night</em></li></ul>`,
+			[]string{"Snocaps (Katie and Allison): s/t", "The Charlatans: We Are Love", "keiyaA: hooke's law", "Hilary Woods: Night"},
+		},
+		{
+			"album number before the entry",
+			`(00:00) Album No.1<br>Death Cab for Cutie, 'I Built You a Tower' (ANTI-Records)<br/><br/>(08:18) Album No. 2<br>Vince Staples, 'Cry Baby'<br>Staples, 'who is great', talks.<br/><br/>` +
+				`(15:43) Album No. 3<br>- Tyla, 'A*Pop'<br/><br/>(20:41) Album No. 4<br>A record, which we like<br/><br/>(27:19) Lightning Round<br>Guests, 'and hosts', talk.`,
+			[]string{"Death Cab for Cutie: I Built You a Tower", "Vince Staples: Cry Baby", "Tyla: A*Pop"},
+		},
+		{
+			"colon or space before the title",
+			`- Portraits Of Tracy: 'Q: From Where? A: MTV!'<br>• Channel Tres 'Enigma POV'<br>• Guns N' Roses 'Live' EP<br>- obli<br>- Rock 'n' roll, 'Twist'`,
+			[]string{"Portraits Of Tracy: Q: From Where? A: MTV!", "Channel Tres: Enigma POV", "Guns N' Roses: Live", "Rock 'n' roll: Twist"},
+		},
+		{
+			"odd whitespace",
+			"- Two  Shell,  'Two	 Lines'",
+			[]string{"Two Shell: Two Lines"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

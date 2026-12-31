@@ -38,6 +38,13 @@ func TestParseXXLArtists(t *testing.T) {
 	}
 }
 
+func TestParseXXLCollapsesWhitespace(t *testing.T) {
+	r := makeXXLRelease("Two\n  Lines", "B  Jack$\u00a0and Star\u00a0Bandz", "2026-12-04 15:00:00 +0000", "//www.xxlmag.com/a/", models.TypeTrack)
+	if r == nil || r.Name != "Two Lines" || !slices.Equal(r.Artists, []string{"B Jack$", "Star Bandz"}) {
+		t.Errorf("got %+v", r)
+	}
+}
+
 func TestFetchXXLPageRejectsErrorStatus(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)

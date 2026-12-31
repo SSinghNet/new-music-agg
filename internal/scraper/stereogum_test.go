@@ -87,6 +87,7 @@ func TestParseStereogumSkipsHeadlinesWithSeveralTitles(t *testing.T) {
 			card(`Premature Evaluation: Zach Bryan <em><i>Zach Bryan</i></em>`) +
 			card(`Premature Evaluation: Taylor Swift <i>The Life Of A Showgirl</i>`) +
 			card(`Premature Evaluation: No Title Markup`) +
+			card("Premature Evaluation: Two\n  Shell <em>Two\n   Lines</em>") +
 			"</body></html>"))
 	}))
 	defer srv.Close()
@@ -95,7 +96,7 @@ func TestParseStereogumSkipsHeadlinesWithSeveralTitles(t *testing.T) {
 	for _, r := range scrapeStereogumCategory(NewSite(models.SourceStereogum), srv.URL, "Premature Evaluation:", models.TypeAlbum, 1) {
 		got = append(got, r.Artists[0]+" - "+r.Name)
 	}
-	want := []string{"Zach Bryan - Zach Bryan", "Taylor Swift - The Life Of A Showgirl"}
+	want := []string{"Zach Bryan - Zach Bryan", "Taylor Swift - The Life Of A Showgirl", "Two Shell - Two Lines"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
