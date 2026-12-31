@@ -121,6 +121,7 @@ func Run(ctx context.Context, pages int) (<-chan *models.Release, func() []event
 
 	launch(stereogum, func() []*models.Release { return GetAlbumsOfTheWeek(stereogum, pages) })
 	launch(stereogum, func() []*models.Release { return GetAlbumsPremature(stereogum, pages) })
+	launch(needleDrop, func() []*models.Release { return GetNeedleDropReviews(needleDrop) })
 	launch(npr, func() []*models.Release { return GetNewMusicFriday(npr, pages*10) })
 
 	for i := range pages {
@@ -129,7 +130,6 @@ func Run(ctx context.Context, pages int) (<-chan *models.Release, func() []event
 		launch(pitchfork, func() []*models.Release { return GetAlbums(pitchfork, page) })
 		launch(pitchfork, func() []*models.Release { return GetTracks(pitchfork, page) })
 		launch(xxl, func() []*models.Release { return GetBangers(xxl, page, 12) })
-		launch(needleDrop, func() []*models.Release { return GetNeedleDropReviews(needleDrop, page) })
 	}
 
 	go func() {

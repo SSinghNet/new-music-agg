@@ -61,12 +61,23 @@ func stereogumCard(artist string) string {
 		artist + ` <em>Title</em></h3><div class="PostCard_dateWrapper__x"><span>May 19, 2026</span></div></div>`
 }
 
+func needleDropItem(title, pubDate, link string, categories ...string) string {
+	item := `<item><title><![CDATA[` + title + `]]></title><link>` + link + `</link><pubDate>` + pubDate + `</pubDate>`
+	for _, category := range categories {
+		item += `<category><![CDATA[` + category + `]]></category>`
+	}
+	return item + `</item>`
+}
+
+func needleDropFeed(items ...string) roundTripFunc {
+	return respond(http.StatusOK, "application/rss+xml", `<rss version="2.0"><channel>`+strings.Join(items, "")+`</channel></rss>`)
+}
+
 func workingSites() map[string]roundTripFunc {
 	return map[string]roundTripFunc{
 		bandcampHost: htmlPage(`<div class="list-article aotd"><a href="/a"></a><div class="title-wrapper">Artist, "Title"</div>
 			<div class="article-info-text">Reviewer · December 4, 2026</div></div>`),
-		needleDropHost: htmlPage(`<li class="post_item"><div class="blog__item post tag-album-reviews">
-			<time class="gh-card-date" datetime="2026-11-20"></time><div class="title"><h3><a href="/a">Artist - Title</a></h3></div></div></li>`),
+		needleDropHost: needleDropFeed(needleDropItem("Artist - Title", "Fri, 20 Nov 2026 15:05:27 GMT", "https://theneedledrop.com/a/", "Album Reviews")),
 		nprHost: respond(http.StatusOK, "text/xml", `<rss><channel><item><title>New Music Friday</title><link>https://npr.org/a</link>
 			<pubDate>Fri, 04 Dec 2026 10:00:00 -0500</pubDate><description>- Artist, 'Title'</description></item></channel></rss>`),
 		pitchforkHost: htmlPage(`<div class="summary-item"><a class="summary-item__hed-link" href="/a"><h3 class="summary-item__hed">Title</h3></a>
@@ -168,6 +179,10 @@ func TestRunReportsTroubleOfOneSite(t *testing.T) {
 		{"Pitchfork unreachable", models.SourcePitchfork, pitchforkHost, unreachable, 2, "dial tcp: connection refused", 0},
 		{"Needle Drop unreachable after a retry", models.SourceNeedleDrop, needleDropHost, unreachable, 1, "dial tcp: connection refused", 0},
 		{"NPR unreachable", models.SourceNPR, nprHost, unreachable, 1, "dial tcp: connection refused", 0},
+		{"Needle Drop undecodable", models.SourceNeedleDrop, needleDropHost, respond(200, "application/rss+xml", "<rss><channel>"), 1, "decode feed", 0},
+		{"Needle Drop feed replaced by a page", models.SourceNeedleDrop, needleDropHost, htmlPage("<!DOCTYPE html><html><body><p>gone</p></body></html>"), 0, noReleasesError, 0},
+		{"Needle Drop without reviews", models.SourceNeedleDrop, needleDropHost, needleDropFeed(), 0, noReleasesError, 0},
+		{"Needle Drop without categories", models.SourceNeedleDrop, needleDropHost, needleDropFeed(needleDropItem("Artist - Title", "Fri, 20 Nov 2026 15:05:27 GMT", "https://theneedledrop.com/a/")), 0, noReleasesError, 0},
 		{"Bandcamp status", models.SourceBandcamp, bandcampHost, badStatus, 1, unavailable, 0},
 		{"NPR status", models.SourceNPR, nprHost, badStatus, 1, unavailable, 0},
 		{"Stereogum status", models.SourceStereogum, stereogumHost, badStatus, 2, unavailable, 0},
@@ -249,8 +264,8 @@ func TestRunFetchesAtMostFourPagesOfASiteAtOnce(t *testing.T) {
 		}
 		runOffline(t, 10, slow)
 
-		wantMost := map[string]int{bandcampHost: 4, needleDropHost: 4, nprHost: 1, pitchforkHost: 4, stereogumHost: 2, xxlHost: 4}
-		wantRequests := map[string]int{bandcampHost: 10, needleDropHost: 10, nprHost: 1, pitchforkHost: 20, stereogumHost: 2, xxlHost: 20}
+		wantMost := map[string]int{bandcampHost: 4, needleDropHost: 1, nprHost: 1, pitchforkHost: 4, stereogumHost: 2, xxlHost: 4}
+		wantRequests := map[string]int{bandcampHost: 10, needleDropHost: 1, nprHost: 1, pitchforkHost: 20, stereogumHost: 2, xxlHost: 20}
 		if !maps.Equal(most, wantMost) || !maps.Equal(requests, wantRequests) {
 			t.Errorf("got concurrency %v and requests %v, want %v and %v", most, requests, wantMost, wantRequests)
 		}
