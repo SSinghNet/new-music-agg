@@ -27,12 +27,12 @@ func parseXXLArtists(artist string) []string {
 
 func makeXXLRelease(name string, artist string, publishDate string, link string, releaseType models.ReleaseType) *models.Release {
 	release := &models.Release{}
-	release.Name = strings.TrimSpace(name)
+	release.Name = collapseSpace(name)
 	if release.Name == "" {
 		return nil
 	}
 
-	release.Artists = parseXXLArtists(artist)
+	release.Artists = parseXXLArtists(collapseSpace(artist))
 	if len(release.Artists) == 0 {
 		return nil
 	}

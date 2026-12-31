@@ -44,7 +44,7 @@ func TestSkippedEntriesAreLogged(t *testing.T) {
 		{"Pitchfork without a title", pitchforkHost, pitchforkEntry("", "Artist"), pitchfork, "skipped entry without a title"},
 		{"Stereogum without a title", stereogumHost, stereogumEntry("Premature Evaluation: Artist"), stereogum, "skipped entry without a title"},
 		{"Stereogum without an artist", stereogumHost, stereogumEntry("Premature Evaluation: <em>Title</em>"), stereogum, `skipped "Title" without an artist`},
-		{"NPR without a separator", "", nil, npr("- Artist 'Title'"), "unexpected album format"},
+		{"NPR without a separator", "", nil, npr("- Artist"), "unexpected album format"},
 		{"NPR without a title", "", nil, npr("- Artist, ''"), "skipped entry"},
 	}
 	for _, tt := range tests {
