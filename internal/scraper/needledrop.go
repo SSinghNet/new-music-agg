@@ -1,25 +1,45 @@
 package scraper
 
 import (
+	"encoding/xml"
+	"fmt"
 	"log"
+	"net/http"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/SSinghNet/new-music-agg/internal/models"
-
-	"github.com/gocolly/colly"
 )
 
-const needleDropMaxAttempts = 2
+const (
+	needleDropFeedURL        = "https://theneedledrop.com/album-reviews/rss/"
+	needleDropReviewCategory = "Album Reviews"
+	needleDropMaxAttempts    = 2
+)
 
 var needleDropTitleRe = regexp.MustCompile(`^(.+?)\s*[-–—]\s+(.+)$`)
 var needleDropStaffTitleRe = regexp.MustCompile(`(?i)^TND Staff Album Review:\s*['‘](.+)['’]\s+by\s+(.+)$`)
 var needleDropReviewSuffixRe = regexp.MustCompile(`(?i)\s*[(\[]?\b(?:album|guest|classic|redux) review[)\]]?$`)
 var needleDropArtistSplitRe = regexp.MustCompile(`\s*,\s+|\s+(?:&|x|and|with)\s+`)
-var needleDropTagCopyRe = regexp.MustCompile(`-\d+$`)
+var needleDropTimeZone = mustLoadLocation("America/New_York")
+
+type needleDropReview struct {
+	Title      string   `xml:"title"`
+	Link       string   `xml:"link"`
+	PubDate    string   `xml:"pubDate"`
+	Categories []string `xml:"category"`
+}
+
+func mustLoadLocation(name string) *time.Location {
+	location, err := time.LoadLocation(name)
+	if err != nil {
+		panic(err)
+	}
+	return location
+}
 
 func parseNeedleDropTitle(title string) (artist string, name string, ok bool) {
 	title = strings.Join(strings.Fields(title), " ")
@@ -37,12 +57,10 @@ func parseNeedleDropTitle(title string) (artist string, name string, ok bool) {
 	return match[1], name, name != ""
 }
 
-func splitNeedleDropArtists(artist string, classes string) []string {
+func splitNeedleDropArtists(artist string, categories []string) []string {
 	var tags []string
-	for _, class := range strings.Fields(classes) {
-		if tag, found := strings.CutPrefix(class, "tag-"); found {
-			tags = append(tags, tag, needleDropTagCopyRe.ReplaceAllString(tag, ""))
-		}
+	for _, category := range categories {
+		tags = append(tags, tagSlug(category))
 	}
 
 	parts := needleDropArtistSplitRe.Split(artist, -1)
@@ -54,58 +72,76 @@ func splitNeedleDropArtists(artist string, classes string) []string {
 	return parts
 }
 
-func makeNeedleDropRelease(title string, classes string, publishDate string, link string) *models.Release {
-	artist, name, ok := parseNeedleDropTitle(title)
-	if !ok {
-		log.Printf("needledrop: unexpected title format %q", title)
+func makeNeedleDropRelease(review needleDropReview) *models.Release {
+	if !slices.Contains(review.Categories, needleDropReviewCategory) {
+		log.Printf("needledrop: skipped %q without the category %q", review.Title, needleDropReviewCategory)
 		return nil
 	}
 
-	date, err := time.Parse(time.DateOnly, publishDate)
-	if err != nil {
-		log.Printf("needledrop: parse date %q: %v", publishDate, err)
+	link := strings.TrimSpace(review.Link)
+	if !strings.HasPrefix(link, "https://theneedledrop.com/") {
+		log.Printf("needledrop: skipped %q with the link %q", review.Title, link)
 		return nil
 	}
+
+	artist, name, ok := parseNeedleDropTitle(review.Title)
+	if !ok {
+		log.Printf("needledrop: unexpected title format %q", review.Title)
+		return nil
+	}
+
+	published, err := time.Parse(time.RFC1123, strings.TrimSpace(review.PubDate))
+	if err != nil {
+		log.Printf("needledrop: parse date %q: %v", review.PubDate, err)
+		return nil
+	}
+	year, month, day := published.In(needleDropTimeZone).Date()
 
 	return &models.Release{
 		Name:        name,
-		Artists:     splitNeedleDropArtists(artist, classes),
-		PublishDate: date,
+		Artists:     splitNeedleDropArtists(artist, review.Categories),
+		PublishDate: time.Date(year, month, day, 0, 0, 0, 0, time.UTC),
 		Link:        link,
 		Source:      models.SourceNeedleDrop,
 		ReleaseType: models.TypeAlbum,
 	}
 }
 
-func GetNeedleDropReviews(site *Site, page int) []*models.Release {
-	return scrapeNeedleDropPage(site, "https://theneedledrop.com/album-reviews/page/"+strconv.Itoa(page)+"/")
-}
+func GetNeedleDropReviews(site *Site) []*models.Release {
+	reviews, err := fetchNeedleDropReviews()
+	for attempt := 1; err != nil && attempt < needleDropMaxAttempts; attempt++ {
+		log.Printf("needledrop: fetch %s attempt %d: %v", needleDropFeedURL, attempt, err)
+		reviews, err = fetchNeedleDropReviews()
+	}
+	if err != nil {
+		site.fetchFailed(needleDropFeedURL, err)
+		return nil
+	}
 
-func scrapeNeedleDropPage(site *Site, url string) []*models.Release {
 	var albums []*models.Release
-
-	c := newHTMLCollector()
-	c.AllowURLRevisit = true
-	c.SetRequestTimeout(30 * time.Second)
-	c.OnHTML(".post_item .blog__item.tag-album-reviews", func(e *colly.HTMLElement) {
-		r := makeNeedleDropRelease(
-			onlyText(e, "needledrop", ".title h3 a"),
-			e.Attr("class"),
-			e.ChildAttr("time.gh-card-date", "datetime"),
-			e.Request.AbsoluteURL(e.ChildAttr(".title h3 a", "href")),
-		)
-		if r != nil {
+	for _, review := range reviews {
+		if r := makeNeedleDropRelease(review); r != nil {
 			albums = append(albums, r)
 		}
-	})
-	for attempt := 1; attempt < needleDropMaxAttempts; attempt++ {
-		err := c.Visit(url)
-		if err == nil {
-			return albums
-		}
-		log.Printf("needledrop: fetch %s attempt %d: %v", url, attempt, err)
 	}
-	site.visit(c, url)
-
 	return albums
+}
+
+func fetchNeedleDropReviews() ([]needleDropReview, error) {
+	resp, err := httpClient.Get(needleDropFeedURL)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status %s", resp.Status)
+	}
+
+	var feed struct {
+		Reviews []needleDropReview `xml:"channel>item"`
+	}
+	if err := xml.NewDecoder(resp.Body).Decode(&feed); err != nil {
+		return nil, fmt.Errorf("decode feed: %w", err)
+	}
+	return feed.Reviews, nil
 }
