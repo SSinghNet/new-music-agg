@@ -38,7 +38,7 @@ type nprEpisode struct {
 }
 
 func GetNewMusicFriday(site *Site, maxEpisodes int) []*models.Release {
-	episodes, err := fetchNPREpisodes()
+	episodes, err := fetchNPREpisodes(site)
 	if err != nil {
 		site.fetchFailed(nprFeedURL, err)
 		return nil
@@ -66,7 +66,10 @@ func GetNewMusicFriday(site *Site, maxEpisodes int) []*models.Release {
 		if len(found) == 0 {
 			log.Printf("npr: no albums listed in %q (%s)", e.Title, e.PubDate)
 		}
-		for _, a := range found {
+		for i, a := range found {
+			if site.overEntryLimit(i) {
+				break
+			}
 			a.PublishDate = date
 			a.Link = strings.TrimSpace(e.Link)
 			albums = append(albums, a)
@@ -75,8 +78,8 @@ func GetNewMusicFriday(site *Site, maxEpisodes int) []*models.Release {
 	return albums
 }
 
-func fetchNPREpisodes() ([]nprEpisode, error) {
-	resp, err := httpClient.Get(nprFeedURL)
+func fetchNPREpisodes(site *Site) ([]nprEpisode, error) {
+	resp, err := site.get(nprFeedURL)
 	if err != nil {
 		return nil, err
 	}

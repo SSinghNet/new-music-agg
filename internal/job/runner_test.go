@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/SSinghNet/new-music-agg/internal/events"
 	"github.com/SSinghNet/new-music-agg/internal/models"
@@ -204,4 +206,49 @@ func TestShutdownStillPublishesScrapedReleases(t *testing.T) {
 	}
 	r.Wait()
 	checkJobs(t, pub.jobs, id, events.JobFailed, 100, 0)
+}
+
+func TestShutdownWaitsBrieflyForPagesBeingScraped(t *testing.T) {
+	tests := []struct {
+		name          string
+		pageTakes     time.Duration
+		wantPublished int64
+		wantWait      time.Duration
+	}{
+		{"page finishes in time", 2 * time.Second, 30, 2 * time.Second},
+		{"page takes too long", time.Minute, 0, 3 * time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				scrape := func(context.Context, int) (<-chan *models.Release, func() []events.SourceResult) {
+					out := make(chan *models.Release, 30)
+					go func() {
+						defer close(out)
+						time.Sleep(tt.pageTakes)
+						for range 30 {
+							out <- &models.Release{Name: "late", Artists: []string{"A"}}
+						}
+					}()
+					return out, noResults
+				}
+				pub := &fakePublisher{}
+				r := NewRunner(ctx, pub, scrape)
+				id, err := r.Start(3)
+				if err != nil {
+					t.Fatal(err)
+				}
+				synctest.Wait()
+				start := time.Now()
+				cancel()
+				r.Wait()
+				checkJobs(t, pub.jobs, id, events.JobFailed, tt.wantPublished, 0)
+				if waited := time.Since(start); waited != tt.wantWait {
+					t.Errorf("waited %s, want %s", waited, tt.wantWait)
+				}
+				time.Sleep(tt.pageTakes)
+			})
+		})
+	}
 }

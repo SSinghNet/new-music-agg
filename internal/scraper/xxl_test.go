@@ -2,7 +2,6 @@ package scraper
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"testing"
 
@@ -39,12 +38,8 @@ func TestParseXXLArtists(t *testing.T) {
 }
 
 func TestFetchXXLPageRejectsErrorStatus(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-	defer server.Close()
-
-	if _, err := fetchXXLPage(server.URL); err == nil {
+	replaceTransport(t, map[string]roundTripFunc{xxlHost: respond(http.StatusForbidden, "application/json", "{}")})
+	if _, err := fetchXXLPage(NewSite(models.SourceXXL), "https://"+xxlHost); err == nil {
 		t.Error("want error for 403 response")
 	}
 }

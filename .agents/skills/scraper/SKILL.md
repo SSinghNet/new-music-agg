@@ -15,11 +15,11 @@ description: Add a new release source or repair a broken scraper in internal/scr
 
 For a repair, change only that site's file. For a new site:
 
-1. Add a `SourceName` constant in `internal/models/release.go`.
+1. Add a `SourceName` constant in `internal/models/release.go`, and its host to `siteHosts` in `internal/scraper/site.go`. Requests to other hosts are refused.
 2. Add `internal/scraper/<site>.go` with an exported `Get...` function that takes a `*Site` and returns `[]*models.Release`, and a `make<Site>Release` helper. The helper returns nil when the name, artists or date is unusable.
 3. Log bad input with the site name as a prefix and skip it. One bad entry must not lose the rest.
    Read titles with `onlyText`, not `ChildText`, which joins every match into one string. `onlyText` skips entries with several titles.
-4. Use `httpClient` from `scraper.go` for plain HTTP, or `newHTMLCollector` with `site.visit` for HTML. Report other fetch or decode errors with `site.fetchFailed`, so they are logged and counted in the job's `sources`. See `docs/adr/0007-per-site-results.md`.
+4. Use `site.get` for plain HTTP, or `newHTMLCollector` with `site.visit` for HTML. Build links with `linkOn`, and stop at `site.overEntryLimit`. Report other fetch or decode errors with `site.fetchFailed`, so they are logged and counted in the job's `sources`. See `docs/adr/0007-per-site-results.md`.
 5. Register it in `Run` in `scraper.go`: create its `Site`, add it to `sites` and launch it. Use the per-page loop if the site is fetched one page at a time, or a single `launch` if it handles paging itself.
 
 ## Test

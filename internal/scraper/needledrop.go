@@ -2,6 +2,7 @@ package scraper
 
 import (
 	"log"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -81,31 +82,39 @@ func GetNeedleDropReviews(site *Site, page int) []*models.Release {
 	return scrapeNeedleDropPage(site, "https://theneedledrop.com/album-reviews/page/"+strconv.Itoa(page)+"/")
 }
 
-func scrapeNeedleDropPage(site *Site, url string) []*models.Release {
+func scrapeNeedleDropPage(site *Site, address string) []*models.Release {
 	var albums []*models.Release
 
-	c := newHTMLCollector()
+	c := newHTMLCollector(site)
 	c.AllowURLRevisit = true
 	c.SetRequestTimeout(30 * time.Second)
 	c.OnHTML(".post_item .blog__item.tag-album-reviews", func(e *colly.HTMLElement) {
+		if site.overEntryLimit(e.Index) {
+			return
+		}
+		link := e.Request.AbsoluteURL(e.ChildAttr(".title h3 a", "href"))
+		if u, err := url.Parse(link); err != nil || !site.contains(u) {
+			log.Printf("needledrop: skipped entry with link %q", link)
+			return
+		}
 		r := makeNeedleDropRelease(
 			onlyText(e, "needledrop", ".title h3 a"),
 			e.Attr("class"),
 			e.ChildAttr("time.gh-card-date", "datetime"),
-			e.Request.AbsoluteURL(e.ChildAttr(".title h3 a", "href")),
+			link,
 		)
 		if r != nil {
 			albums = append(albums, r)
 		}
 	})
 	for attempt := 1; attempt < needleDropMaxAttempts; attempt++ {
-		err := c.Visit(url)
+		err := c.Visit(address)
 		if err == nil {
 			return albums
 		}
-		log.Printf("needledrop: fetch %s attempt %d: %v", url, attempt, err)
+		log.Printf("needledrop: fetch %s attempt %d: %v", address, attempt, err)
 	}
-	site.visit(c, url)
+	site.visit(c, address)
 
 	return albums
 }

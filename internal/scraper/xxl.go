@@ -50,8 +50,8 @@ func makeXXLRelease(name string, artist string, publishDate string, link string,
 	return release
 }
 
-func fetchXXLPage(url string) ([]byte, error) {
-	resp, err := httpClient.Get(url)
+func fetchXXLPage(site *Site, url string) ([]byte, error) {
+	resp, err := site.get(url)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func fetchXXLPage(url string) ([]byte, error) {
 
 func GetBangers(site *Site, page int, perPage int) []*models.Release {
 	url := fmt.Sprintf("https://www.xxlmag.com/rest/carbon/filter/main/tags/bangers/page/%d/offset/%d/", page, perPage*(page-1))
-	bodyBytes, err := fetchXXLPage(url)
+	bodyBytes, err := fetchXXLPage(site, url)
 	if err != nil {
 		site.fetchFailed(url, err)
 		return nil
@@ -106,7 +106,12 @@ func GetBangers(site *Site, page int, perPage int) []*models.Release {
 	site.addListing(entries, roundups)
 
 	var releases []*models.Release
+	index := 0
 	for _, v := range xxl.L1.L2.Data {
+		if site.overEntryLimit(index) {
+			break
+		}
+		index++
 		title := v.L3.L4.Title
 		publishDate := v.L3.L4.PublishDate
 		u := v.L3.L4.Url
@@ -123,8 +128,11 @@ func GetBangers(site *Site, page int, perPage int) []*models.Release {
 func getBangersTracks(site *Site, url string, publishDate string) []*models.Release {
 	var tracks []*models.Release
 
-	c := newHTMLCollector()
+	c := newHTMLCollector(site)
 	c.OnHTML("h3", func(h *colly.HTMLElement) {
+		if site.overEntryLimit(h.Index) {
+			return
+		}
 		re := regexp.MustCompile(`^(.+?)(?:'s|')?\s*"([^"]+?)"(?:\s*[Ff]eaturing.*)?$`)
 		match := re.FindStringSubmatch(h.Text)
 		if len(match) == 3 {
@@ -134,7 +142,7 @@ func getBangersTracks(site *Site, url string, publishDate string) []*models.Rele
 			}
 		}
 	})
-	site.visit(c, url)
+	site.visit(c, "https:"+url)
 
 	return tracks
 }
@@ -142,14 +150,17 @@ func getBangersTracks(site *Site, url string, publishDate string) []*models.Rele
 func getBangersAlbums(site *Site, url string, publishDate string) []*models.Release {
 	var albums []*models.Release
 
-	c := newHTMLCollector()
+	c := newHTMLCollector(site)
 	c.OnHTML(".list-post-right header", func(h *colly.HTMLElement) {
+		if site.overEntryLimit(h.Index) {
+			return
+		}
 		r := makeXXLRelease(onlyText(h, "xxl", "h2"), h.ChildText("small"), publishDate, url, models.TypeAlbum)
 		if r != nil {
 			albums = append(albums, r)
 		}
 	})
-	site.visit(c, url)
+	site.visit(c, "https:"+url)
 
 	return albums
 }

@@ -42,7 +42,7 @@ func makePitchforkRelease(name string, artistNames []string, publishDate string,
 		return nil
 	}
 	release.PublishDate = date
-	release.Link = "https://pitchfork.com" + link
+	release.Link = linkOn("https://pitchfork.com", link)
 
 	special = strings.TrimSpace(special)
 	if special != "" {
@@ -57,10 +57,13 @@ func makePitchforkRelease(name string, artistNames []string, publishDate string,
 }
 
 func GetAlbums(site *Site, page int) []*models.Release {
-	c := newHTMLCollector()
+	c := newHTMLCollector(site)
 	var albums []*models.Release
 	compilations := map[*models.Release]bool{}
 	c.OnHTML(".summary-item", func(e *colly.HTMLElement) {
+		if site.overEntryLimit(e.Index) {
+			return
+		}
 		name := onlyText(e, "pitchfork", ".summary-item__hed")
 		artists := strings.Split(e.ChildText(".summary-item__sub-hed"), "/")
 		publishDate := e.ChildText(".summary-item__publish-date")
@@ -87,9 +90,12 @@ func GetAlbums(site *Site, page int) []*models.Release {
 }
 
 func GetTracks(site *Site, page int) []*models.Release {
-	c := newHTMLCollector()
+	c := newHTMLCollector(site)
 	var tracks []*models.Release
 	c.OnHTML(".summary-item", func(e *colly.HTMLElement) {
+		if site.overEntryLimit(e.Index) {
+			return
+		}
 		name := onlyText(e, "pitchfork", ".summary-item__hed")
 		artists := strings.Split(e.ChildText(".summary-item__sub-hed"), "/")
 		publishDate := e.ChildText(".summary-item__publish-date")

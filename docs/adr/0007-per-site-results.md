@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-12-27.
+Accepted. Recorded 2026-12-27. Size, entry and address limits added 2026-12-31.
 
 ## Context
 
@@ -14,7 +14,10 @@ The final message on `scrape-jobs` has a `sources` array with one entry for each
 
 - `source`: the `SourceName` value.
 - `published`: releases of that site delivered to Kafka.
-- `failed_fetches`: pages, feeds and articles that could not be fetched or decoded after retries. A panic in a scraper goroutine also counts.
+- `failed_fetches`: pages, feeds and articles that could not be fetched or decoded after retries. A panic in a scraper goroutine also counts. So does:
+  - an HTML page over 4 MB, which is not parsed, because the parsed tree of a large page can use up the container's memory. The largest real page seen was 2.1 MB.
+  - a page, article or episode with more than 200 entries. The first 200 are kept. The largest real page seen had 96.
+  - an address or redirect that is not HTTPS on the site's own host, with or without `www.`.
 - `error`: the first failure, shortened to printable text. It is `no releases found` when nothing failed but the site yielded no releases, and absent when there was no trouble.
 
 XXL listings do not always contain a "Songs" or "Projects" roundup. When the listings had entries but no roundups, XXL has no error.

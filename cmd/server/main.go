@@ -87,7 +87,7 @@ func newHandler(start func(pages int) (string, error)) http.Handler {
 			writeJSON(w, http.StatusAccepted, map[string]string{"job_id": id, "status": string(events.JobStarted)})
 		}
 	})
-	return mux
+	return http.NewCrossOriginProtection().Handler(mux)
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {

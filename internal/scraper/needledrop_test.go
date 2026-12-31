@@ -1,9 +1,7 @@
 package scraper
 
 import (
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -37,20 +35,17 @@ func TestNeedleDropRetriesFailedPageOnce(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var requests atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			replaceTransport(t, map[string]roundTripFunc{needleDropHost: func(req *http.Request) (*http.Response, error) {
 				if int(requests.Add(1)) <= tt.failures {
-					w.WriteHeader(http.StatusServiceUnavailable)
-					return
+					return respond(http.StatusServiceUnavailable, "text/html", "")(req)
 				}
-				w.Header().Set("Content-Type", "text/html")
-				io.WriteString(w, `<li class="post_item"><div class="blog__item post tag-album-reviews tag-ecco2k">
+				return htmlPage(`<li class="post_item"><div class="blog__item post tag-album-reviews tag-ecco2k">
 					<time class="gh-card-date" datetime="2026-11-20">Nov 20</time>
 					<div class="title"><h3><a href="/album-reviews/ecco2k-echo-album-review-q5muse2oyso/">Ecco2k - Echo</a></h3></div>
-				</div></li>`)
-			}))
-			defer server.Close()
+				</div></li>`)(req)
+			}})
 
-			releases := scrapeNeedleDropPage(NewSite(models.SourceNeedleDrop), server.URL)
+			releases := GetNeedleDropReviews(NewSite(models.SourceNeedleDrop), 1)
 			if len(releases) != tt.wantReleases {
 				t.Errorf("got %d releases, want %d", len(releases), tt.wantReleases)
 			}
