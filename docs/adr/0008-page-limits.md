@@ -17,6 +17,6 @@ A run with many pages also started every page of every site at the same instant.
 
 ## Consequences
 
-- Scraping further back needs an explicit `pages` value.
+- Scraping further back needs an explicit `pages` value. The Needle Drop ignores it, because its feed holds only the newest 15 reviews. See ADR 5.
 - One page takes about an hour to import.
 - After a shutdown starts, pages still waiting for a slot are not fetched.

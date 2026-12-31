@@ -27,10 +27,35 @@ var needleDropArtistSplitRe = regexp.MustCompile(`\s*,\s+|\s+(?:&|x|and|with)\s+
 var needleDropTimeZone = mustLoadLocation("America/New_York")
 
 type needleDropReview struct {
-	Title      string   `xml:"title"`
-	Link       string   `xml:"link"`
-	PubDate    string   `xml:"pubDate"`
-	Categories []string `xml:"category"`
+	Title      string
+	Link       string
+	PubDate    string
+	Categories []string
+}
+
+func (r *needleDropReview) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	var item struct {
+		Elements []struct {
+			XMLName xml.Name
+			Text    string `xml:",chardata"`
+		} `xml:",any"`
+	}
+	if err := d.DecodeElement(&item, &start); err != nil {
+		return err
+	}
+	for _, element := range item.Elements {
+		switch element.XMLName {
+		case xml.Name{Local: "title"}:
+			r.Title = element.Text
+		case xml.Name{Local: "link"}:
+			r.Link = element.Text
+		case xml.Name{Local: "pubDate"}:
+			r.PubDate = element.Text
+		case xml.Name{Local: "category"}:
+			r.Categories = append(r.Categories, element.Text)
+		}
+	}
+	return nil
 }
 
 func mustLoadLocation(name string) *time.Location {

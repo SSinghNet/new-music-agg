@@ -1,6 +1,6 @@
 # new-music-agg
 
-Go service that scrapes new music releases and publishes them to Kafka. `POST /scrape?pages=N` (1 to 50, default 1) starts one background job. See `docs/adr/0008-page-limits.md`.
+Go service that scrapes new music releases and publishes them to Kafka. `POST /scrape?pages=N` (1 to 50, default 1) starts one background job. `pages` has no effect on The Needle Drop, which is read from a feed. See `docs/adr/0008-page-limits.md`.
 
 The final job message on `scrape-jobs` lists each site in `sources`, with its published count, failed fetches and first error. A job is `completed` if anything was published, so check `sources` for trouble with one site. See `docs/adr/0007-per-site-results.md`.
 

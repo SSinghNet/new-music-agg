@@ -22,16 +22,19 @@ var (
 
 	nprBoldEntryRe = regexp.MustCompile(`(?mi)^\s*<strong>([^<]+)</strong>,\s*<em>([^<]+)</em>\s*$`)
 
-	nprCreditsRe     = regexp.MustCompile(`^(?:Credits|Hosts?:|Audio Producers?:)`)
-	nprBulletRe      = regexp.MustCompile(`^[-–•]\s*`)
-	nprTimestampRe   = regexp.MustCompile(`^\(\d+:\d+(?::\d+)?\)\s*`)
-	nprIntroRe       = regexp.MustCompile(`^Intro(?:duction)?(?:\s*&|:)\s+`)
-	nprQuotedRe      = regexp.MustCompile(`^(.+?),\s*['‘’"“](.+)['’"”](?:\s.*)?$`)
-	nprUnseparatedRe = regexp.MustCompile(`^(.+?)(?::\s*|\s+)['‘“](.+)['’”](?:\s.*)?$`)
-	nprAlbumNumberRe = regexp.MustCompile(`^Album No\.\s*\d+$`)
-	nprTitleRe       = regexp.MustCompile(`^['‘"“](.+)['’"”](?:\s.*)?$`)
-	nprBandSuffixRe  = regexp.MustCompile(`(?i)^(?:the\s+.+|sons|co\.?)$`)
-	nprNoteRe        = regexp.MustCompile(`,?\s*\([^)]+\)\s*$`)
+	nprBoldNearMissRe = regexp.MustCompile(`(?mi)^\s*<strong>[^<]+</strong>,\s*<em>[^<]+</em>.*$`)
+
+	nprCreditsRe      = regexp.MustCompile(`^(?:Credits|Hosts?:|Audio Producers?:)`)
+	nprBulletRe       = regexp.MustCompile(`^[-–•]\s*`)
+	nprTimestampRe    = regexp.MustCompile(`^\(\d+:\d+(?::\d+)?\)\s*`)
+	nprIntroRe        = regexp.MustCompile(`^Intro(?:duction)?(?:\s*&|:)\s+`)
+	nprQuotedRe       = regexp.MustCompile(`^(.+?),\s*['‘’"“](.+)['’"”](?:\s.*)?$`)
+	nprUnseparatedRe  = regexp.MustCompile(`^(.+?)(?::\s*|\s+)['‘“](.+)['’”](\s.*)?$`)
+	nprAlbumNumberRe  = regexp.MustCompile(`^Album No\.\s*\d+$`)
+	nprAlbumHeadingRe = regexp.MustCompile(`(?i)^Album\s*(?:No\.?|#)?\s*\d+:?$`)
+	nprTitleRe        = regexp.MustCompile(`^['‘"“](.+)['’"”](?:\s.*)?$`)
+	nprBandSuffixRe   = regexp.MustCompile(`(?i)^(?:the\s+.+|sons|co\.?)$`)
+	nprNoteRe         = regexp.MustCompile(`,?\s*\([^)]+\)\s*$`)
 )
 
 type nprEpisode struct {
@@ -113,9 +116,25 @@ func splitNPRArtists(text string) []string {
 	return artists
 }
 
+func parseUnseparatedNPREntry(entry string) (artist, name string, ok bool) {
+	m := nprUnseparatedRe.FindStringSubmatch(entry)
+	if m == nil {
+		return "", "", false
+	}
+	afterTitle, _, _ := strings.Cut(m[3], "(")
+	return m[1], m[2], !strings.Contains(m[1], ",") && !strings.Contains(afterTitle, ",")
+}
+
+func logUnexpectedNPREntry(entry string) {
+	log.Printf("npr: unexpected album format %q", shortPrintable(entry))
+}
+
 func parseNPRDescription(description string) []*models.Release {
 	text := nprBreakRe.ReplaceAllString(description, "\n")
 	text = nprBoldEntryRe.ReplaceAllString(text, "\n• ${1}, “${2}”\n")
+	for _, line := range nprBoldNearMissRe.FindAllString(text, -1) {
+		logUnexpectedNPREntry(html.UnescapeString(nprTagRe.ReplaceAllString(line, "")))
+	}
 	text = nprItemRe.ReplaceAllString(text, "\n• ")
 	text = html.UnescapeString(nprTagRe.ReplaceAllString(text, ""))
 
@@ -144,12 +163,16 @@ func parseNPRDescription(description string) []*models.Release {
 			continue
 		}
 		numbered := nprAlbumNumberRe.MatchString(pendingArtist)
+		underHeading := nprAlbumHeadingRe.MatchString(pendingArtist)
 		pendingArtist = ""
 
 		entry := nprTimestampRe.ReplaceAllString(line, "")
 		timestamped := entry != line
 		entry = nprBulletRe.ReplaceAllString(entry, "")
 		if entry == line && !(numbered && nprQuotedRe.MatchString(line)) {
+			if underHeading {
+				logUnexpectedNPREntry(line)
+			}
 			continue
 		}
 		entry = nprIntroRe.ReplaceAllString(entry, "")
@@ -158,13 +181,13 @@ func parseNPRDescription(description string) []*models.Release {
 			add(m[1], m[2])
 		} else if timestamped {
 			pendingArtist = entry
+		} else if artist, name, ok := parseUnseparatedNPREntry(entry); ok {
+			add(artist, name)
 		} else if artist, name, ok := strings.Cut(entry, ","); ok {
 			name = nprNoteRe.ReplaceAllString(name, "")
 			add(artist, strings.Trim(name, ` '‘’"“”`))
-		} else if m := nprUnseparatedRe.FindStringSubmatch(entry); m != nil {
-			add(m[1], m[2])
 		} else {
-			log.Printf("npr: unexpected album format %q", shortPrintable(entry))
+			logUnexpectedNPREntry(entry)
 		}
 	}
 	return albums
