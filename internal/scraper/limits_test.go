@@ -259,3 +259,32 @@ func TestRunDeliversPagesScrapedDuringShutdown(t *testing.T) {
 		}
 	}
 }
+
+func TestRefusedRedirectNamesOnlyTheNewHost(t *testing.T) {
+	tests := []struct {
+		name, location, want string
+		source               models.SourceName
+		scrape               func(*Site) []*models.Release
+	}{
+		{"HTML page", "https://user:secret@new.test:8443/secret?secret=1#secret", "https://new.test:8443 is outside https://daily.bandcamp.com", models.SourceBandcamp,
+			func(s *Site) []*models.Release { return GetAlbumOfTheDays(s, 1) }},
+		{"plain HTTP", "http://daily.bandcamp.com/secret", "http://daily.bandcamp.com is outside https://daily.bandcamp.com", models.SourceBandcamp,
+			func(s *Site) []*models.Release { return GetAlbumOfTheDays(s, 1) }},
+		{"feed", "https://new.test/secret?secret=1", "https://new.test is outside https://theneedledrop.com", models.SourceNeedleDrop,
+			func(s *Site) []*models.Release { return GetNeedleDropReviews(s) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			recordRequests(t, func(bool) roundTripFunc { return redirectTo(tt.location) })
+			logs := captureLogs(t)
+			site := NewSite(tt.source)
+			tt.scrape(site)
+			if got := site.result().Error; !strings.HasSuffix(got, ": "+tt.want) {
+				t.Errorf("got error %q, want %q", got, tt.want)
+			}
+			if strings.Contains(logs.String()+site.result().Error, "secret") {
+				t.Errorf("more than the host was shown: %s", logs)
+			}
+		})
+	}
+}

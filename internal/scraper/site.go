@@ -51,10 +51,15 @@ func NewSite(source models.SourceName) *Site {
 	return &Site{source: source, slots: make(chan struct{}, maxConcurrentPages)}
 }
 
-func (s *Site) fetchFailed(target string, err error) {
+func withoutAddress(err error) error {
 	if urlErr, ok := errors.AsType[*url.Error](err); ok {
-		err = urlErr.Err
+		return urlErr.Err
 	}
+	return err
+}
+
+func (s *Site) fetchFailed(target string, err error) {
+	err = withoutAddress(err)
 	if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		err = fmt.Errorf("response is larger than %d MB", tooLarge.Limit>>20)
 	}
@@ -153,7 +158,7 @@ type siteTransport struct {
 
 func (t siteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if !t.site.contains(req.URL) {
-		return nil, fmt.Errorf("address is outside https://%s", siteHosts[t.site.source])
+		return nil, fmt.Errorf("%s://%s is outside https://%s", req.URL.Scheme, req.URL.Host, siteHosts[t.site.source])
 	}
 	resp, err := http.DefaultTransport.RoundTrip(req)
 	if err != nil {

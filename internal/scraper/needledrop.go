@@ -110,7 +110,7 @@ func makeNeedleDropRelease(review needleDropReview) *models.Release {
 func GetNeedleDropReviews(site *Site) []*models.Release {
 	reviews, err := fetchNeedleDropReviews(site)
 	for attempt := 1; err != nil && attempt < needleDropMaxAttempts; attempt++ {
-		log.Printf("needledrop: fetch %s attempt %d: %v", needleDropFeedURL, attempt, err)
+		log.Printf("needledrop: fetch %s attempt %d: %v", needleDropFeedURL, attempt, withoutAddress(err))
 		reviews, err = fetchNeedleDropReviews(site)
 	}
 	if err != nil {
