@@ -73,11 +73,36 @@ func needleDropFeed(items ...string) roundTripFunc {
 	return respond(http.StatusOK, "application/rss+xml", `<rss version="2.0"><channel>`+strings.Join(items, "")+`</channel></rss>`)
 }
 
+func needleDropListing(more bool, hrefs ...string) roundTripFunc {
+	page := `<html><head>`
+	if more {
+		page += `<link rel="next" href="https://theneedledrop.com/album-reviews/page/2/">`
+	}
+	page += `</head><body><div class="tnd_card tnd_list" hidden></div><div class="tnd_card tnd_list">`
+	for _, href := range hrefs {
+		page += `<a class="tnd_row" href="` + href + `"><span class="tnd_row__title">Artist - Title</span></a>`
+	}
+	return htmlPage(page + `</div><section class="tnd_featured"><a class="tnd_row" href="/album-reviews/featured/"></a></section></body></html>`)
+}
+
+func needleDropReviewPage(title, published string, tags ...string) roundTripFunc {
+	page := `<html><head><title>Other</title><meta property="og:title" content="` + title + `"><meta property="article:published_time" content="` + published + `">`
+	for _, tag := range tags {
+		page += `<meta property="article:tag" content="` + tag + `">`
+	}
+	return htmlPage(page + `</head><body></body></html>`)
+}
+
 func workingSites() map[string]roundTripFunc {
 	return map[string]roundTripFunc{
 		bandcampHost: htmlPage(`<div class="list-article aotd"><a href="/a"></a><div class="title-wrapper">Artist, "Title"</div>
 			<div class="article-info-text">Reviewer · December 4, 2026</div></div>`),
-		needleDropHost: needleDropFeed(needleDropItem("Artist - Title", "Fri, 20 Nov 2026 15:05:27 GMT", "https://theneedledrop.com/a/", "Album Reviews")),
+		needleDropHost: func(req *http.Request) (*http.Response, error) {
+			if req.URL.String() == needleDropFeedURL {
+				return needleDropFeed(needleDropItem("Artist - Title", "Fri, 20 Nov 2026 15:05:27 GMT", "https://theneedledrop.com/a/", "Album Reviews"))(req)
+			}
+			return needleDropListing(false, "/a/")(req)
+		},
 		nprHost: respond(http.StatusOK, "text/xml", `<rss><channel><item><title>New Music Friday</title><link>https://npr.org/a</link>
 			<pubDate>Fri, 04 Dec 2026 10:00:00 -0500</pubDate><description>- Artist, 'Title'</description></item></channel></rss>`),
 		pitchforkHost: htmlPage(`<div class="summary-item"><a class="summary-item__hed-link" href="/a"><h3 class="summary-item__hed">Title</h3></a>
@@ -265,7 +290,7 @@ func TestRunFetchesAtMostFourPagesOfASiteAtOnce(t *testing.T) {
 		runOffline(t, 10, slow)
 
 		wantMost := map[string]int{bandcampHost: 4, needleDropHost: 1, nprHost: 1, pitchforkHost: 4, stereogumHost: 2, xxlHost: 4}
-		wantRequests := map[string]int{bandcampHost: 10, needleDropHost: 1, nprHost: 1, pitchforkHost: 20, stereogumHost: 2, xxlHost: 20}
+		wantRequests := map[string]int{bandcampHost: 10, needleDropHost: 2, nprHost: 1, pitchforkHost: 20, stereogumHost: 2, xxlHost: 20}
 		if !maps.Equal(most, wantMost) || !maps.Equal(requests, wantRequests) {
 			t.Errorf("got concurrency %v and requests %v, want %v and %v", most, requests, wantMost, wantRequests)
 		}
