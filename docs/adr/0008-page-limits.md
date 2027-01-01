@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-12-27.
+Accepted. Recorded 2026-12-27. The Needle Drop changed 2027-01-01.
 
 ## Context
 
@@ -17,6 +17,6 @@ A run with many pages also started every page of every site at the same instant.
 
 ## Consequences
 
-- Scraping further back needs an explicit `pages` value. The Needle Drop ignores it, because its feed holds only the newest 15 reviews. See ADR 5.
+- Scraping further back needs an explicit `pages` value. With `pages=1` The Needle Drop gives the newest 15 reviews, from its feed. With more it makes about 11 requests for each page, one at a time, so a job with many pages takes minutes. See ADR 5.
 - One page takes about an hour to import.
 - After a shutdown starts, pages still waiting for a slot are not fetched.

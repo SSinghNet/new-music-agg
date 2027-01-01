@@ -85,6 +85,22 @@ func Run(ctx context.Context, pages int) (<-chan *models.Release, func() []event
 	xxl := NewSite(models.SourceXXL)
 	sites := []*Site{bandcamp, needleDrop, npr, pitchfork, stereogum, xxl}
 
+	send := func(site *Site, releases []*models.Release) {
+		site.addReleases(len(releases))
+		for _, r := range releases {
+			select {
+			case out <- r:
+				continue
+			default:
+			}
+			select {
+			case out <- r:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}
+
 	launch := func(site *Site, fn func() []*models.Release) {
 		wg.Go(func() {
 			select {
@@ -100,25 +116,16 @@ func Run(ctx context.Context, pages int) (<-chan *models.Release, func() []event
 				}
 				return fn()
 			}()
-			site.addReleases(len(releases))
-			for _, r := range releases {
-				select {
-				case out <- r:
-					continue
-				default:
-				}
-				select {
-				case out <- r:
-				case <-ctx.Done():
-					return
-				}
-			}
+			send(site, releases)
 		})
 	}
 
 	launch(stereogum, func() []*models.Release { return GetAlbumsOfTheWeek(stereogum, pages) })
 	launch(stereogum, func() []*models.Release { return GetAlbumsPremature(stereogum, pages) })
-	launch(needleDrop, func() []*models.Release { return GetNeedleDropReviews(needleDrop) })
+	launch(needleDrop, func() []*models.Release {
+		ScrapeNeedleDrop(ctx, needleDrop, pages, func(releases []*models.Release) { send(needleDrop, releases) })
+		return nil
+	})
 	launch(npr, func() []*models.Release { return GetNewMusicFriday(npr, pages*10) })
 
 	for i := range pages {
