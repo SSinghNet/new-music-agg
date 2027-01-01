@@ -169,10 +169,6 @@ func readNeedleDropFeed(site *Site) []needleDropReview {
 	return reviews
 }
 
-func GetNeedleDropReviews(site *Site) []*models.Release {
-	return makeNeedleDropReleases(site, readNeedleDropFeed(site))
-}
-
 func ScrapeNeedleDrop(ctx context.Context, site *Site, pages int, publish func([]*models.Release)) {
 	reviews := readNeedleDropFeed(site)
 	publish(makeNeedleDropReleases(site, reviews))
@@ -185,6 +181,7 @@ func ScrapeNeedleDrop(ctx context.Context, site *Site, pages int, publish func([
 		seen[strings.TrimSpace(review.Link)] = true
 	}
 	pace := needleDropPace{ctx: ctx, site: site}
+	pagesRead := 0
 	for page := 1; page <= pages; page++ {
 		address := needleDropListingURL
 		if page > 1 {
@@ -200,10 +197,23 @@ func ScrapeNeedleDrop(ctx context.Context, site *Site, pages int, publish func([
 				publish(makeNeedleDropReleases(site, []needleDropReview{review}))
 			}
 		}
+		isLast := ok && !listing.more
+		if ok && !pace.skipped {
+			pagesRead++
+		}
+		if pace.failures >= needleDropMaxFailuresInARow {
+			wanted := pages
+			if isLast {
+				wanted = page
+			}
+			if pagesRead < wanted {
+				site.stoppedEarly(fmt.Sprintf("stopped on page %d after %d failures in a row, %d of %d pages not fully read", page, pace.failures, wanted-pagesRead, wanted))
+			}
+		}
 		if pace.stopped() {
 			return
 		}
-		if ok && !listing.more {
+		if isLast {
 			log.Printf("needledrop: page %d is the last one", page)
 			return
 		}
@@ -214,6 +224,7 @@ type needleDropPace struct {
 	ctx      context.Context
 	site     *Site
 	failures int
+	skipped  bool
 }
 
 func (p *needleDropPace) stopped() bool {
@@ -223,6 +234,7 @@ func (p *needleDropPace) stopped() bool {
 func visitNeedleDrop[T any](p *needleDropPace, address string, fetch func() (T, error)) (T, bool) {
 	var none T
 	if p.stopped() {
+		p.skipped = true
 		return none, false
 	}
 	result, err := tryNeedleDrop(address, func() (T, error) {
@@ -239,9 +251,6 @@ func visitNeedleDrop[T any](p *needleDropPace, address string, fetch func() (T, 
 	if err != nil {
 		p.site.fetchFailed(address, err)
 		p.failures++
-		if p.failures == needleDropMaxFailuresInARow {
-			log.Printf("needledrop: stopped after %d failed pages in a row", p.failures)
-		}
 		return none, false
 	}
 	p.failures = 0

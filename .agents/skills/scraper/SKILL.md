@@ -34,7 +34,7 @@ For a repair, change only that site's file. For a new site:
 
 - Pitchfork, Bandcamp and XXL pages start at 1.
 - XXL results are selected by the offset in the URL, not the page number. The site returns 10 entries for page 1 and 12 for each later page, so the offsets are 0, 10, 22 and so on.
-- XXL stopped its weekly roundups in September 2025. `no roundups found` is normal for a few pages, and `TestGetBangers` reads 5 to reach the newest ones. New entries push them further back.
+- XXL stopped its weekly roundups in September 2025. `no roundups found` is normal for a few pages, and `TestGetBangers` accepts it, but not a listing without readable entries. New entries push the old roundups further back, so `TestGetOldBangersRoundups` opens two of them by their address.
 - Stereogum follows next-page links up to the page limit. Artist text with a separator is split using the article's tags. See `docs/adr/0006-band-names-with-separators.md`.
 - NPR, XXL, Bandcamp and Pitchfork have no artist tags, so band names are kept whole by rules. See `docs/adr/0006-band-names-with-separators.md`.
 - NPR descriptions list albums as `Artist, 'Title'`, as an unquoted `Artist, Title` bullet, as a bullet with a colon or a space before the quoted title, with the title on the line after a timestamped artist, on the line after `Album No. 1`, or as a bold artist and an italic title. Text after the closing quote is ignored. See `docs/adr/0004-npr-podcast-feed.md`.

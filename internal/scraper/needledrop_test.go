@@ -1,6 +1,7 @@
 package scraper
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -11,8 +12,14 @@ import (
 	"github.com/SSinghNet/new-music-agg/internal/models"
 )
 
+func scrapeNeedleDropFeed(site *Site) []*models.Release {
+	var releases []*models.Release
+	ScrapeNeedleDrop(context.Background(), site, 1, func(r []*models.Release) { releases = append(releases, r...) })
+	return releases
+}
+
 func TestGetNeedleDropReviews(t *testing.T) {
-	checkReleases(t, GetNeedleDropReviews(NewSite(models.SourceNeedleDrop)))
+	checkReleases(t, scrapeNeedleDropFeed(NewSite(models.SourceNeedleDrop)))
 }
 
 func TestNeedleDropRetriesFailedFeedOnce(t *testing.T) {
@@ -37,7 +44,7 @@ func TestNeedleDropRetriesFailedFeedOnce(t *testing.T) {
 				return feed(req)
 			}})
 
-			releases := GetNeedleDropReviews(NewSite(models.SourceNeedleDrop))
+			releases := scrapeNeedleDropFeed(NewSite(models.SourceNeedleDrop))
 			if len(releases) != tt.wantReleases {
 				t.Errorf("got %d releases, want %d", len(releases), tt.wantReleases)
 			}
@@ -135,7 +142,7 @@ func TestParseNeedleDropFeed(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			replaceTransport(t, map[string]roundTripFunc{needleDropHost: needleDropFeed(tt.item, needleDropItem("Last - Album", noon, link, "Album Reviews"))})
-			got := GetNeedleDropReviews(NewSite(models.SourceNeedleDrop))
+			got := scrapeNeedleDropFeed(NewSite(models.SourceNeedleDrop))
 			if len(got) == 0 || got[len(got)-1].Name != "Album" {
 				t.Fatalf("lost the entry after it: got %d releases", len(got))
 			}
@@ -164,7 +171,7 @@ func TestParseNeedleDropIgnoresOtherNamespaces(t *testing.T) {
 	item = strings.Replace(item, "</item>", `<media:title>Other - Name</media:title><atom:link href="https://other.test/"/><media:pubDate>x</media:pubDate>
 		<media:category>Two</media:category></item>`, 1)
 	replaceTransport(t, map[string]roundTripFunc{needleDropHost: needleDropFeed(item)})
-	got := GetNeedleDropReviews(NewSite(models.SourceNeedleDrop))
+	got := scrapeNeedleDropFeed(NewSite(models.SourceNeedleDrop))
 	if len(got) != 1 {
 		t.Fatalf("got %d releases, want 1", len(got))
 	}

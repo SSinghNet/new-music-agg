@@ -147,6 +147,90 @@ func TestNeedleDropStopsWhenTheSiteKeepsFailing(t *testing.T) {
 	if !slices.Equal(names, []string{"1", "3"}) {
 		t.Errorf("got %q", names)
 	}
+	if !strings.HasPrefix(result.Error, "stopped on page 1 after 5 failures in a row, 50 of 50 pages not fully read; first failure: fetch https://") {
+		t.Errorf("got the error %q", result.Error)
+	}
+}
+
+func TestNeedleDropSaysHowManyPagesWereNotRead(t *testing.T) {
+	broken := respond(http.StatusServiceUnavailable, "text/html", "")
+	failing := func(reviews int) (site map[string]roundTripFunc, listed []string) {
+		site = needleDropPages()
+		for i := range reviews {
+			path := "/album-reviews/broken-" + strconv.Itoa(i) + "/"
+			site[path] = broken
+			listed = append(listed, path)
+		}
+		return site, listed
+	}
+	laterPage, listed := failing(6)
+	laterPage["/album-reviews/page/2/"] = needleDropListing(true, listed...)
+	lastPage, listed := failing(6)
+	lastPage["/album-reviews/page/3/"] = needleDropListing(false, listed...)
+	nothingLeft, listed := failing(5)
+	nothingLeft["/album-reviews/page/3/"] = needleDropListing(false, listed...)
+	nextPageLeft, listed := failing(5)
+	nextPageLeft["/album-reviews/page/2/"] = needleDropListing(true, listed...)
+	noListings := needleDropPages()
+	for _, path := range []string{"", "page/2/", "page/3/", "page/4/", "page/5/"} {
+		noListings["/album-reviews/"+path] = broken
+	}
+	tests := []struct {
+		name string
+		site map[string]roundTripFunc
+		want string
+	}{
+		{"reviews of a later page", laterPage, "stopped on page 2 after 5 failures in a row, 9 of 10 pages not fully read; first failure: fetch "},
+		{"reviews of the last page", lastPage, "stopped on page 3 after 5 failures in a row, 1 of 3 pages not fully read; first failure: fetch "},
+		{"last review of a page", nextPageLeft, "stopped on page 2 after 5 failures in a row, 8 of 10 pages not fully read; first failure: fetch "},
+		{"last review of the last page", nothingLeft, "fetch "},
+		{"listing pages", noListings, "stopped on page 5 after 5 failures in a row, 10 of 10 pages not fully read; first failure: fetch "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, result := scrapeNeedleDropOffline(t, 10, tt.site)
+			if !strings.HasPrefix(result.Error, tt.want) || result.FailedFetches != 5 {
+				t.Errorf("got %+v, want %q", result, tt.want)
+			}
+		})
+	}
+}
+
+func TestNeedleDropEndsAPauseOnShutdown(t *testing.T) {
+	tests := []struct {
+		name         string
+		cancelAfter  time.Duration
+		wantRequests int
+	}{
+		{"before a page", 500 * time.Millisecond, 1},
+		{"before a review", 1500 * time.Millisecond, 2},
+		{"between two tries", 2500 * time.Millisecond, 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				site := needleDropPages()
+				site["/album-reviews/review-3/"] = respond(http.StatusServiceUnavailable, "text/html", "")
+				requested := recordRequests(t, needleDropSite(site))
+				logs := captureLogs(t)
+				ctx, cancel := context.WithTimeout(t.Context(), time.Hour)
+				defer cancel()
+				time.AfterFunc(tt.cancelAfter, cancel)
+				started := time.Now()
+				s := NewSite(models.SourceNeedleDrop)
+				ScrapeNeedleDrop(ctx, s, 50, func([]*models.Release) {})
+				if took := time.Since(started); took != tt.cancelAfter || len(requested()) != tt.wantRequests {
+					t.Errorf("ended after %s with the requests %q", took, requested())
+				}
+				if r := s.result(); r.FailedFetches != 0 || r.Error != "" {
+					t.Errorf("shutdown reported as trouble: %+v", r)
+				}
+				if strings.Contains(logs.String(), "page/2/") {
+					t.Errorf("went on to the next page: %s", logs)
+				}
+			})
+		})
+	}
 }
 
 func TestNeedleDropCutsAListingWithTooManyReviews(t *testing.T) {

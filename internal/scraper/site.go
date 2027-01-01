@@ -43,6 +43,7 @@ type Site struct {
 	releases         int
 	failedFetches    int64
 	firstError       string
+	stopMessage      string
 	listedEntries    int
 	listedRoundups   int
 	finishedScraping bool
@@ -75,6 +76,13 @@ func (s *Site) fail(message string) {
 	if s.firstError == "" {
 		s.firstError = shortPrintable(message)
 	}
+}
+
+func (s *Site) stoppedEarly(message string) {
+	log.Printf("%s: %s", s.source, message)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stopMessage = message
 }
 
 func (s *Site) overEntryLimit(index int) bool {
@@ -118,6 +126,9 @@ func (s *Site) result() events.SourceResult {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	result := events.SourceResult{Source: s.source, FailedFetches: s.failedFetches, Error: s.firstError}
+	if s.stopMessage != "" {
+		result.Error = shortPrintable(s.stopMessage + "; first failure: " + s.firstError)
+	}
 	if s.finishedScraping && s.failedFetches == 0 && s.releases == 0 {
 		result.Error = noReleasesError
 		if s.listedEntries > 0 && s.listedRoundups == 0 {

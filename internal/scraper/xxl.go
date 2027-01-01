@@ -110,7 +110,7 @@ func GetBangers(site *Site, page int) []*models.Release {
 	entries, roundups := 0, 0
 	for _, v := range xxl.L1.L2.Data {
 		title := v.L3.L4.Title
-		if title != "" {
+		if title != "" && v.L3.L4.Url != "" && v.L3.L4.PublishDate != "" {
 			entries++
 		}
 		if strings.Contains(title, "Songs") || strings.Contains(title, "Projects") {

@@ -135,7 +135,7 @@ func TestPublishedLinksStayOnTheSite(t *testing.T) {
 	}
 	bandcamp := func(site *Site) []*models.Release { return GetAlbumOfTheDays(site, 1) }
 	pitchfork := func(site *Site) []*models.Release { return GetAlbums(site, 1) }
-	needleDrop := func(site *Site) []*models.Release { return GetNeedleDropReviews(site) }
+	needleDrop := func(site *Site) []*models.Release { return scrapeNeedleDropFeed(site) }
 
 	tests := []struct {
 		name   string
@@ -209,7 +209,7 @@ func TestPageWithTooManyEntriesIsCutAndReported(t *testing.T) {
 		{"Bandcamp", models.SourceBandcamp, htmlPage(strings.Repeat(bandcampCard("Title"), listed)),
 			func(s *Site) []*models.Release { return GetAlbumOfTheDays(s, 1) }, 1},
 		{"Needle Drop", models.SourceNeedleDrop, needleDropFeed(strings.Repeat(needleDropItem("Artist - Title", "Fri, 20 Nov 2026 15:05:27 GMT", "https://theneedledrop.com/a/", "Album Reviews"), listed)),
-			func(s *Site) []*models.Release { return GetNeedleDropReviews(s) }, 1},
+			func(s *Site) []*models.Release { return scrapeNeedleDropFeed(s) }, 1},
 		{"Pitchfork albums", models.SourcePitchfork, htmlPage(strings.Repeat(page(pitchforkHost), listed)),
 			func(s *Site) []*models.Release { return GetAlbums(s, 1) }, 1},
 		{"Pitchfork tracks", models.SourcePitchfork, htmlPage(strings.Repeat(page(pitchforkHost), listed)),
@@ -271,7 +271,7 @@ func TestRefusedRedirectNamesOnlyTheNewHost(t *testing.T) {
 		{"plain HTTP", "http://daily.bandcamp.com/secret", "http://daily.bandcamp.com is outside https://daily.bandcamp.com", models.SourceBandcamp,
 			func(s *Site) []*models.Release { return GetAlbumOfTheDays(s, 1) }},
 		{"feed", "https://new.test/secret?secret=1", "https://new.test is outside https://theneedledrop.com", models.SourceNeedleDrop,
-			func(s *Site) []*models.Release { return GetNeedleDropReviews(s) }},
+			func(s *Site) []*models.Release { return scrapeNeedleDropFeed(s) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

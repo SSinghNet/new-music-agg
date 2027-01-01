@@ -19,12 +19,6 @@ const (
 )
 
 const (
-	SpecialBestNewAlbum   SpecialLabel = "Best New Album"
-	SpecialBestNewTrack   SpecialLabel = "Best New Track"
-	SpecialBestNewReissue SpecialLabel = "Best New Reissue"
-)
-
-const (
 	SourceBandcamp   SourceName = "Bandcamp"
 	SourceNeedleDrop SourceName = "The Needle Drop"
 	SourceNPR        SourceName = "NPR"

@@ -20,14 +20,14 @@ The owner wants to import old reviews once the site is published, and agreed on 
 
 The reviews and their tags come from the feed, which is read once for each job. With `pages=1` nothing else is read.
 
-With more, the listing pages are read too, and then each listed review that the feed does not have. These requests are made one at a time, with 1 second between an answer and the next request. Each is tried twice. A page that still fails is counted in `failed_fetches` and the others are kept. After 5 failed pages in a row the scraper stops, so that it does not send hundreds of requests to a site that is down or refuses them. It also stops after the last listing page.
+With more, the listing pages are read too, and then each listed review that the feed does not have. These requests are made one at a time, with 1 second between an answer and the next request. Each is tried twice. A page that still fails is counted in `failed_fetches` and the others are kept. After 5 failed pages in a row the scraper stops, so that it does not send hundreds of requests to a site that is down or refuses them. The result of the job then says so, see ADR 7. It also stops after the last listing page.
 
 Entries without the tag "Album Reviews" are logged and skipped. Publish times are converted to New York time before taking the date, because that gives the dates the listing showed.
 
 ## Consequences
 
 - Collaborators stay joined when a tag is missing or misspelled.
-- A listing page has 10 reviews. A job with 10 pages makes about 96 requests and takes about 2 and a half minutes. One with 50 pages makes about 536 and takes about 13 minutes, at the 0.4 to 0.8 seconds an answer took on 2027-01-01. Page 50 then listed albums that came out in about July 2024.
+- A listing page has 10 reviews. A job with 10 pages makes about 96 requests and takes about 2 and a half minutes. One with 50 pages makes about 536 and takes about 12 to 16 minutes, at the 0.4 to 0.8 seconds an answer took on 2027-01-01. Page 50 then listed albums that came out in about July 2024.
 - Another job cannot start during that time, so a daily job that falls into it is refused.
 - Reviews are published as they are read. A shutdown stops the pause at once and loses at most the page being read, so the limits of ADR 2 stay the same. The job does not continue after a restart.
 - If no job runs while 15 new reviews come out, a job with `pages=1` misses some. A job with more pages finds them.
