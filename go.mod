@@ -2,6 +2,8 @@ module github.com/SSinghNet/new-music-agg
 
 go 1.26.0
 
+toolchain go1.27.5
+
 require (
 	github.com/gocolly/colly v1.2.0
 	github.com/twmb/franz-go v1.22.5

@@ -21,6 +21,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
+      - name: Check that the image uses the same Go version
+        run: test "$(go env GOVERSION | cut -d. -f1,2)" = "go$(sed -n 's/^FROM golang:\([0-9.]*\)-.*/\1/p' Dockerfile)"
       - name: Check formatting
         run: |
           unformatted=$(gofmt -l .)
@@ -47,4 +50,12 @@ jobs:
       - name: Build
         run: go build ./...
       - name: Run offline tests
-        run: go test -race -skip '^TestGet' ./...
+        run: go test -race -count=1 -skip '^TestGet' ./...
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build .
