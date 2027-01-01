@@ -73,7 +73,7 @@ func TestRequestsStayOnTheSite(t *testing.T) {
 	stereogum := func(site *Site) []*models.Release { return GetAlbumsOfTheWeek(site, 2) }
 	bandcamp := func(site *Site) []*models.Release { return GetAlbumOfTheDays(site, 1) }
 	npr := func(site *Site) []*models.Release { return GetNewMusicFriday(site, 1) }
-	xxl := func(site *Site) []*models.Release { return GetBangers(site, 1, 12) }
+	xxl := func(site *Site) []*models.Release { return GetBangers(site, 1) }
 	card := func(href string) roundTripFunc {
 		return htmlPage(strings.Replace(stereogumCard("One & Two"), "/article", href, 1))
 	}
@@ -219,9 +219,9 @@ func TestPageWithTooManyEntriesIsCutAndReported(t *testing.T) {
 		{"NPR", models.SourceNPR, nprFeed,
 			func(s *Site) []*models.Release { return GetNewMusicFriday(s, 1) }, 1},
 		{"XXL article", models.SourceXXL, xxlArticle,
-			func(s *Site) []*models.Release { return GetBangers(s, 1, 12) }, 2},
+			func(s *Site) []*models.Release { return GetBangers(s, 1) }, 2},
 		{"XXL listing", models.SourceXXL, xxlLongListing,
-			func(s *Site) []*models.Release { return GetBangers(s, 1, 12) }, 1 + allowed},
+			func(s *Site) []*models.Release { return GetBangers(s, 1) }, 1 + allowed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

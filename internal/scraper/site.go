@@ -23,6 +23,7 @@ const (
 	maxHTMLBytes       = 4 << 20
 	maxErrorRunes      = 200
 	noReleasesError    = "no releases found"
+	noRoundupsError    = "no roundups found"
 )
 
 var siteHosts = map[models.SourceName]string{
@@ -117,9 +118,11 @@ func (s *Site) result() events.SourceResult {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	result := events.SourceResult{Source: s.source, FailedFetches: s.failedFetches, Error: s.firstError}
-	onlyOtherEntries := s.listedEntries > 0 && s.listedRoundups == 0
-	if s.finishedScraping && s.failedFetches == 0 && s.releases == 0 && !onlyOtherEntries {
+	if s.finishedScraping && s.failedFetches == 0 && s.releases == 0 {
 		result.Error = noReleasesError
+		if s.listedEntries > 0 && s.listedRoundups == 0 {
+			result.Error = noRoundupsError
+		}
 	}
 	return result
 }
