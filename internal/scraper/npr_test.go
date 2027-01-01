@@ -2,6 +2,7 @@ package scraper
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -68,6 +69,11 @@ func TestParseNPRDescription(t *testing.T) {
 			[]string{"Portraits Of Tracy: Q: From Where? A: MTV!", "Channel Tres: Enigma POV", "Guns N' Roses: Live", "Rock 'n' roll: Twist"},
 		},
 		{
+			"comma inside or after a title without a separator",
+			`• Channel Tres 'Hello, World'<br>- Tracy: 'One, Two' EP<br>- Hovvdy 'Big World' (Arts, Crafts)<br>- Twin Shadow 'n' Friends, Georgie`,
+			[]string{"Channel Tres: Hello, World", "Tracy: One, Two", "Hovvdy: Big World", "Twin Shadow 'n' Friends: Georgie"},
+		},
+		{
 			"odd whitespace",
 			"- Two  Shell,  'Two	 Lines'",
 			[]string{"Two Shell: Two Lines"},
@@ -108,5 +114,35 @@ func TestParseNPRArtists(t *testing.T) {
 		if got := splitNPRArtists(tt.text); !slices.Equal(got, tt.want) {
 			t.Errorf("splitNPRArtists(%q) = %q, want %q", tt.text, got, tt.want)
 		}
+	}
+}
+
+func TestParseNPRLogsNearMisses(t *testing.T) {
+	tests := []struct {
+		description, want string
+	}{
+		{"(00:00) Album No. 1<br>One 'Two'", "One 'Two'"},
+		{"(00:00) Album No. 1<br>One: 'Two'", "One: 'Two'"},
+		{"(00:00) Album No. 1:<br>One, 'Two'", "One, 'Two'"},
+		{"(00:00) Album #1<br>One, 'Two'", "One, 'Two'"},
+		{"<strong>One</strong>, <em>Two</em> (Label)", "One, Two (Label)"},
+	}
+	for _, tt := range tests {
+		logs := captureLogs(t)
+		if got := parseNPRDescription(tt.description); len(got) != 0 {
+			t.Errorf("%q gave %d albums", tt.description, len(got))
+		}
+		if want := "npr: unexpected album format " + strconv.Quote(tt.want); strings.Count(logs.String(), want) != 1 {
+			t.Errorf("%q logged %q, want %q", tt.description, logs, want)
+		}
+	}
+}
+
+func TestParseNPRDoesNotLogOtherLines(t *testing.T) {
+	logs := captureLogs(t)
+	parseNPRDescription(`Talk about albums.<br>(00:00) Album No. 1<br>- One, 'Two'<br>(01:00) Album No. 2<br>Three, 'Four'<br>` +
+		`(02:00) The Lightning Round<br>Guests share picks.<br><strong>Five</strong>, <em>Six</em><br>- <strong>Seven</strong>, <em>Eight</em> (Stream)`)
+	if logs.Len() != 0 {
+		t.Errorf("logged %q", logs)
 	}
 }

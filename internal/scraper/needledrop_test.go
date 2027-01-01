@@ -3,6 +3,7 @@ package scraper
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -153,5 +154,21 @@ func TestParseNeedleDropFeed(t *testing.T) {
 				t.Errorf("got %+v, want artists %q and date %s", *r, tt.wantArtists, tt.wantDate)
 			}
 		})
+	}
+}
+
+func TestParseNeedleDropIgnoresOtherNamespaces(t *testing.T) {
+	const link = "https://theneedledrop.com/album-reviews/a/"
+	item := needleDropItem("One x Two - Title", "Thu, 10 Dec 2026 12:52:37 GMT", link, "Album Reviews", "One")
+	item = strings.Replace(item, "<item>", `<item xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom">`, 1)
+	item = strings.Replace(item, "</item>", `<media:title>Other - Name</media:title><atom:link href="https://other.test/"/><media:pubDate>x</media:pubDate>
+		<media:category>Two</media:category></item>`, 1)
+	replaceTransport(t, map[string]roundTripFunc{needleDropHost: needleDropFeed(item)})
+	got := GetNeedleDropReviews(NewSite(models.SourceNeedleDrop))
+	if len(got) != 1 {
+		t.Fatalf("got %d releases, want 1", len(got))
+	}
+	if r := got[0]; r.Name != "Title" || r.Link != link || !slices.Equal(r.Artists, []string{"One x Two"}) {
+		t.Errorf("got %+v", *r)
 	}
 }
