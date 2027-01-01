@@ -126,7 +126,7 @@ func Run(ctx context.Context, pages int) (<-chan *models.Release, func() []event
 		launch(bandcamp, func() []*models.Release { return GetAlbumOfTheDays(bandcamp, page) })
 		launch(pitchfork, func() []*models.Release { return GetAlbums(pitchfork, page) })
 		launch(pitchfork, func() []*models.Release { return GetTracks(pitchfork, page) })
-		launch(xxl, func() []*models.Release { return GetBangers(xxl, page, 12) })
+		launch(xxl, func() []*models.Release { return GetBangers(xxl, page) })
 	}
 
 	go func() {

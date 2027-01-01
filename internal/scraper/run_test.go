@@ -195,7 +195,7 @@ func TestRunReportsTroubleOfOneSite(t *testing.T) {
 		{"NPR without episodes", models.SourceNPR, nprHost, respond(200, "text/xml", "<rss></rss>"), 0, noReleasesError, 0},
 		{"XXL layout change", models.SourceXXL, xxlHost, respond(200, "application/json", `{"widgets":{}}`), 0, noReleasesError, 0},
 		{"XXL entries without titles", models.SourceXXL, xxlHost, xxlListing(""), 0, noReleasesError, 0},
-		{"XXL without roundups", models.SourceXXL, xxlHost, xxlListing("New Video"), 0, "", 0},
+		{"XXL without roundups", models.SourceXXL, xxlHost, xxlListing("New Video"), 0, "no roundups found", 0},
 		{"XXL roundup layout change", models.SourceXXL, xxlHost, xxlArticle(htmlPage("<p>new layout</p>")), 0, noReleasesError, 0},
 		{"XXL article status", models.SourceXXL, xxlHost, xxlArticle(badStatus), 1, unavailable, 0},
 		{"Stereogum article status", models.SourceStereogum, stereogumHost, stereogumArticle(badStatus), 2, unavailable, 2},

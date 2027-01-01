@@ -15,6 +15,12 @@ import (
 	"github.com/gocolly/colly"
 )
 
+const (
+	xxlFirstPageEntries = 10
+	xxlPageEntries      = 12
+)
+
+var xxlTrackRe = regexp.MustCompile(`^(.+?)(?:'s|')?\s*"([^"]+?)"(?:\s*[Ff]eaturing.*)?$`)
 var xxlArtistSplitRe = regexp.MustCompile(`\s*[,&]\s*|\s+and\s+`)
 
 func parseXXLArtists(artist string) []string {
@@ -34,6 +40,7 @@ func makeXXLRelease(name string, artist string, publishDate string, link string,
 
 	release.Artists = parseXXLArtists(collapseSpace(artist))
 	if len(release.Artists) == 0 {
+		log.Printf("xxl: skipped %q without an artist", shortPrintable(name))
 		return nil
 	}
 
@@ -62,8 +69,15 @@ func fetchXXLPage(site *Site, url string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-func GetBangers(site *Site, page int, perPage int) []*models.Release {
-	url := fmt.Sprintf("https://www.xxlmag.com/rest/carbon/filter/main/tags/bangers/page/%d/offset/%d/", page, perPage*(page-1))
+func xxlOffset(page int) int {
+	if page <= 1 {
+		return 0
+	}
+	return xxlFirstPageEntries + xxlPageEntries*(page-2)
+}
+
+func GetBangers(site *Site, page int) []*models.Release {
+	url := fmt.Sprintf("https://www.xxlmag.com/rest/carbon/filter/main/tags/bangers/page/%d/offset/%d/", page, xxlOffset(page))
 	bodyBytes, err := fetchXXLPage(site, url)
 	if err != nil {
 		site.fetchFailed(url, err)
@@ -133,13 +147,15 @@ func getBangersTracks(site *Site, url string, publishDate string) []*models.Rele
 		if site.overEntryLimit(h.Index) {
 			return
 		}
-		re := regexp.MustCompile(`^(.+?)(?:'s|')?\s*"([^"]+?)"(?:\s*[Ff]eaturing.*)?$`)
-		match := re.FindStringSubmatch(h.Text)
-		if len(match) == 3 {
-			r := makeXXLRelease(match[2], match[1], publishDate, url, models.TypeTrack)
-			if r != nil {
-				tracks = append(tracks, r)
+		match := xxlTrackRe.FindStringSubmatch(h.Text)
+		if match == nil {
+			if strings.ContainsAny(h.Text, `"“”`) {
+				log.Printf("xxl: unexpected track format %q", shortPrintable(h.Text))
 			}
+			return
+		}
+		if r := makeXXLRelease(match[2], match[1], publishDate, url, models.TypeTrack); r != nil {
+			tracks = append(tracks, r)
 		}
 	})
 	site.visit(c, "https:"+url)

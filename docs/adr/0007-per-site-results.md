@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-12-27. Size, entry and address limits added 2026-12-31.
+Accepted. Recorded 2026-12-27. Size, entry and address limits added 2026-12-31. `no roundups found` added 2027-01-01.
 
 ## Context
 
@@ -20,7 +20,9 @@ The final message on `scrape-jobs` has a `sources` array with one entry for each
   - an address or redirect that is not HTTPS on the site's own host, with or without `www.`.
 - `error`: the first failure, shortened to printable text. It is `no releases found` when nothing failed but the site yielded no releases, and absent when there was no trouble.
 
-XXL listings do not always contain a "Songs" or "Projects" roundup. When the listings had entries but no roundups, XXL has no error.
+XXL listings do not always contain a "Songs" or "Projects" roundup. When the listings had entries but no roundups and nothing failed, the error is `no roundups found`.
+
+Until 2027-01-01 such a job had no error. XXL published its weekly roundups until 2025-09-05. On 2026-12-31, 46 of the newest 48 entries were read and none was a newer roundup. So a job with `pages=1` finds nothing from XXL and did not say so. The owner keeps XXL, because old roundups are to be imported from every source once the site is published.
 
 The job status and the existing fields keep their meaning. A job is still `completed` if anything was published. The `started` message has no `sources`.
 
@@ -29,5 +31,6 @@ Each scraper gets a `Site` from `internal/scraper/site.go`, which records its fa
 ## Consequences
 
 - Consumers must read `sources` to see trouble with one site. `status` alone does not show it.
+- `no roundups found` is expected from XXL in every job that does not reach its old roundups. At the end of 2026 those began on page 4. It does not change the job's status.
 - An entry that is fetched but does not parse is only logged. A layout change shows up as `no releases found` only when the whole site yields nothing.
 - When a shutdown interrupts a job, `sources` holds the failures recorded so far. `no releases found` is not reported, because the sites may not have finished.
