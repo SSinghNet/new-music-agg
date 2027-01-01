@@ -108,10 +108,10 @@ func makeNeedleDropRelease(review needleDropReview) *models.Release {
 }
 
 func GetNeedleDropReviews(site *Site) []*models.Release {
-	reviews, err := fetchNeedleDropReviews()
+	reviews, err := fetchNeedleDropReviews(site)
 	for attempt := 1; err != nil && attempt < needleDropMaxAttempts; attempt++ {
-		log.Printf("needledrop: fetch %s attempt %d: %v", needleDropFeedURL, attempt, err)
-		reviews, err = fetchNeedleDropReviews()
+		log.Printf("needledrop: fetch %s attempt %d: %v", needleDropFeedURL, attempt, withoutAddress(err))
+		reviews, err = fetchNeedleDropReviews(site)
 	}
 	if err != nil {
 		site.fetchFailed(needleDropFeedURL, err)
@@ -119,7 +119,10 @@ func GetNeedleDropReviews(site *Site) []*models.Release {
 	}
 
 	var albums []*models.Release
-	for _, review := range reviews {
+	for i, review := range reviews {
+		if site.overEntryLimit(i) {
+			break
+		}
 		if r := makeNeedleDropRelease(review); r != nil {
 			albums = append(albums, r)
 		}
@@ -127,8 +130,8 @@ func GetNeedleDropReviews(site *Site) []*models.Release {
 	return albums
 }
 
-func fetchNeedleDropReviews() ([]needleDropReview, error) {
-	resp, err := httpClient.Get(needleDropFeedURL)
+func fetchNeedleDropReviews(site *Site) ([]needleDropReview, error) {
+	resp, err := site.get(needleDropFeedURL)
 	if err != nil {
 		return nil, err
 	}

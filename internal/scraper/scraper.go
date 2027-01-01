@@ -20,17 +20,9 @@ var commaArtists = []string{"Tyler, The Creator", "Mandy, Indiana"}
 
 const maxResponseBytes = 32 << 20
 
-var httpClient = &http.Client{Timeout: 30 * time.Second, Transport: limitedTransport{}}
-
-type limitedTransport struct{}
-
-func (limitedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	resp, err := http.DefaultTransport.RoundTrip(req)
-	if err != nil {
-		return nil, err
-	}
-	resp.Body = http.MaxBytesReader(nil, resp.Body, maxResponseBytes)
-	return resp, nil
+func (s *Site) get(target string) (*http.Response, error) {
+	client := &http.Client{Timeout: 30 * time.Second, Transport: siteTransport{s, maxResponseBytes}}
+	return client.Get(target)
 }
 
 func collapseSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
@@ -110,6 +102,11 @@ func Run(ctx context.Context, pages int) (<-chan *models.Release, func() []event
 			}()
 			site.addReleases(len(releases))
 			for _, r := range releases {
+				select {
+				case out <- r:
+					continue
+				default:
+				}
 				select {
 				case out <- r:
 				case <-ctx.Done():

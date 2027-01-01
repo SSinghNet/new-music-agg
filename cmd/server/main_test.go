@@ -41,3 +41,36 @@ func TestScrape(t *testing.T) {
 		})
 	}
 }
+
+func TestScrapeRefusesOtherWebsites(t *testing.T) {
+	tests := []struct {
+		name       string
+		headers    map[string]string
+		wantStatus int
+	}{
+		{"no browser", nil, http.StatusAccepted},
+		{"same origin", map[string]string{"Sec-Fetch-Site": "same-origin", "Origin": "http://example.com"}, http.StatusAccepted},
+		{"another site", map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusForbidden},
+		{"another port", map[string]string{"Sec-Fetch-Site": "same-site"}, http.StatusForbidden},
+		{"another origin", map[string]string{"Origin": "https://other.test"}, http.StatusForbidden},
+		{"no origin", map[string]string{"Origin": "null"}, http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			started := false
+			h := newHandler(func(int) (string, error) {
+				started = true
+				return "id", nil
+			})
+			r := httptest.NewRequest("POST", "/scrape", nil)
+			for name, value := range tt.headers {
+				r.Header.Set(name, value)
+			}
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Code != tt.wantStatus || started != (tt.wantStatus == http.StatusAccepted) {
+				t.Errorf("got status %d, started %v, want %d", w.Code, started, tt.wantStatus)
+			}
+		})
+	}
+}

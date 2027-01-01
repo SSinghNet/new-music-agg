@@ -4,9 +4,10 @@ import (
 	"bytes"
 	"log"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/SSinghNet/new-music-agg/internal/models"
 )
 
 func TestVisitLogsFetchErrors(t *testing.T) {
@@ -15,20 +16,20 @@ func TestVisitLogsFetchErrors(t *testing.T) {
 	log.SetOutput(&logs)
 	defer log.SetOutput(previous)
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-		if r.URL.Path == "/blocked" {
-			w.WriteHeader(http.StatusForbidden)
+	replaceTransport(t, map[string]roundTripFunc{bandcampHost: func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path == "/blocked" {
+			return respond(http.StatusForbidden, "text/html", "")(req)
 		}
-	}))
-	defer server.Close()
+		return htmlPage("")(req)
+	}})
+	site := NewSite(models.SourceBandcamp)
 
-	NewSite("site").visit(newHTMLCollector(), server.URL+"/ok")
+	site.visit(newHTMLCollector(site), "https://"+bandcampHost+"/ok")
 	if logs.Len() != 0 {
 		t.Errorf("successful fetch logged %q", logs.String())
 	}
-	NewSite("site").visit(newHTMLCollector(), server.URL+"/blocked")
-	if want := "site: fetch " + server.URL + "/blocked: unexpected status 403 Forbidden"; !strings.Contains(logs.String(), want) {
+	site.visit(newHTMLCollector(site), "https://"+bandcampHost+"/blocked")
+	if want := "Bandcamp: fetch https://" + bandcampHost + "/blocked: unexpected status Forbidden"; !strings.Contains(logs.String(), want) {
 		t.Errorf("got log %q, want %q", logs.String(), want)
 	}
 }

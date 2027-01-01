@@ -19,9 +19,20 @@ import (
 
 const (
 	maxConcurrentPages = 4
+	maxEntries         = 200
+	maxHTMLBytes       = 4 << 20
 	maxErrorRunes      = 200
 	noReleasesError    = "no releases found"
 )
+
+var siteHosts = map[models.SourceName]string{
+	models.SourceBandcamp:   "daily.bandcamp.com",
+	models.SourceNeedleDrop: "theneedledrop.com",
+	models.SourceNPR:        "feeds.npr.org",
+	models.SourcePitchfork:  "pitchfork.com",
+	models.SourceStereogum:  "stereogum.com",
+	models.SourceXXL:        "xxlmag.com",
+}
 
 type Site struct {
 	source models.SourceName
@@ -40,9 +51,17 @@ func NewSite(source models.SourceName) *Site {
 	return &Site{source: source, slots: make(chan struct{}, maxConcurrentPages)}
 }
 
-func (s *Site) fetchFailed(target string, err error) {
+func withoutAddress(err error) error {
 	if urlErr, ok := errors.AsType[*url.Error](err); ok {
-		err = urlErr.Err
+		return urlErr.Err
+	}
+	return err
+}
+
+func (s *Site) fetchFailed(target string, err error) {
+	err = withoutAddress(err)
+	if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		err = fmt.Errorf("response is larger than %d MB", tooLarge.Limit>>20)
 	}
 	s.fail(fmt.Sprintf("fetch %s: %v", target, err))
 }
@@ -55,6 +74,17 @@ func (s *Site) fail(message string) {
 	if s.firstError == "" {
 		s.firstError = shortPrintable(message)
 	}
+}
+
+func (s *Site) overEntryLimit(index int) bool {
+	if index == maxEntries {
+		s.fail(fmt.Sprintf("page has more than %d entries", maxEntries))
+	}
+	return index >= maxEntries
+}
+
+func (s *Site) contains(u *url.URL) bool {
+	return u.Scheme == "https" && u.User == nil && strings.TrimPrefix(u.Host, "www.") == siteHosts[s.source]
 }
 
 func (s *Site) recoverPanic() {
@@ -114,10 +144,34 @@ func shortPrintable(message string) string {
 	return string(runes)
 }
 
-type htmlTransport struct{}
+func linkOn(address, href string) string {
+	if href != "" && !strings.HasPrefix(href, "/") {
+		return address + "/" + href
+	}
+	return address + href
+}
 
-func (htmlTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+type siteTransport struct {
+	site     *Site
+	maxBytes int64
+}
+
+func (t siteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if !t.site.contains(req.URL) {
+		return nil, fmt.Errorf("%s://%s is outside https://%s", req.URL.Scheme, req.URL.Host, siteHosts[t.site.source])
+	}
 	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body = http.MaxBytesReader(nil, resp.Body, t.maxBytes)
+	return resp, nil
+}
+
+type htmlTransport struct{ siteTransport }
+
+func (t htmlTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.siteTransport.RoundTrip(req)
 	if err != nil {
 		return nil, err
 	}
@@ -136,8 +190,8 @@ func (htmlTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-func newHTMLCollector(options ...func(*colly.Collector)) *colly.Collector {
+func newHTMLCollector(site *Site, options ...func(*colly.Collector)) *colly.Collector {
 	c := colly.NewCollector(options...)
-	c.WithTransport(htmlTransport{})
+	c.WithTransport(htmlTransport{siteTransport{site, maxHTMLBytes}})
 	return c
 }

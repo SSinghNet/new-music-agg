@@ -18,6 +18,7 @@ const (
 	statusTimeout        = 5 * time.Second
 	flushTimeout         = time.Minute
 	shutdownFlushTimeout = 5 * time.Second
+	shutdownDrainTimeout = 3 * time.Second
 )
 
 var ErrRunning = errors.New("a job is already running")
@@ -136,6 +137,7 @@ loop:
 }
 
 func publishScraped(releases <-chan *models.Release, publish func(*models.Release)) {
+	timeout := time.After(shutdownDrainTimeout)
 	for {
 		select {
 		case rel, ok := <-releases:
@@ -143,7 +145,7 @@ func publishScraped(releases <-chan *models.Release, publish func(*models.Releas
 				return
 			}
 			publish(rel)
-		default:
+		case <-timeout:
 			return
 		}
 	}

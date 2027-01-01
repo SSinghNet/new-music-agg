@@ -62,7 +62,7 @@ func TestResponsesAreLimitedInSize(t *testing.T) {
 	replaceTransport(t, map[string]roundTripFunc{nprHost: func(req *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(endless{}), Request: req}, nil
 	}})
-	resp, err := httpClient.Get(nprFeedURL)
+	resp, err := NewSite(models.SourceNPR).get(nprFeedURL)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -81,9 +81,12 @@ func makeBandcampRelease(name string, artistNames []string, publishDate string, 
 func GetAlbumOfTheDays(site *Site, page int) []*models.Release {
 	var albums []*models.Release
 
-	c := newHTMLCollector()
+	c := newHTMLCollector(site)
 	c.OnHTML(".list-article.aotd:not(.ft-latest-article)", func(e *colly.HTMLElement) {
-		link := "https://daily.bandcamp.com" + e.ChildAttr("a", "href")
+		if site.overEntryLimit(e.Index) {
+			return
+		}
+		link := linkOn("https://daily.bandcamp.com", e.ChildAttr("a", "href"))
 		info := strings.Split(e.ChildText(".article-info-text"), "·")
 		if len(info) < 2 {
 			log.Printf("bandcamp: unexpected article info %q", e.ChildText(".article-info-text"))

@@ -71,7 +71,7 @@ func parseStereogumTags(nextData string) ([]string, error) {
 func fetchStereogumTags(site *Site, url string) []string {
 	var tags []string
 	err := errors.New("article has no tag data")
-	c := newHTMLCollector(colly.UserAgent(stereogumUserAgent))
+	c := newHTMLCollector(site, colly.UserAgent(stereogumUserAgent))
 	c.OnHTML("script#__NEXT_DATA__", func(e *colly.HTMLElement) {
 		tags, err = parseStereogumTags(e.Text)
 	})
@@ -122,11 +122,15 @@ func scrapeStereogumCategory(site *Site, baseURL string, labelPrefix string, rel
 	pagesFollowed := 0
 
 	c := newHTMLCollector(
+		site,
 		colly.UserAgent(stereogumUserAgent),
 	)
 
 	c.OnHTML(`[class*="PostCard_stackedWrapper"]`, func(e *colly.HTMLElement) {
-		link := "https://stereogum.com" + e.ChildAttr(`[class*="PostCard_titleLink"]`, "href")
+		if site.overEntryLimit(e.Index) {
+			return
+		}
+		link := linkOn("https://stereogum.com", e.ChildAttr(`[class*="PostCard_titleLink"]`, "href"))
 		name := onlyText(e, "stereogum", `h3[class*="PostCard_title"] em, h3[class*="PostCard_title"] i`)
 		if name == "" {
 			return
@@ -147,7 +151,7 @@ func scrapeStereogumCategory(site *Site, baseURL string, labelPrefix string, rel
 	c.OnHTML(`[class*="Pagination_nextLink"]`, func(e *colly.HTMLElement) {
 		if pagesFollowed < maxPages-1 {
 			pagesFollowed++
-			site.visit(c, "https://stereogum.com"+e.Attr("href"))
+			site.visit(c, linkOn("https://stereogum.com", e.Attr("href")))
 		}
 	})
 
