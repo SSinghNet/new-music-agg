@@ -10,11 +10,25 @@ import (
 )
 
 func TestGetBangers(t *testing.T) {
-	var all []*models.Release
-	for page := 1; page <= 5; page++ {
-		all = append(all, GetBangers(NewSite(models.SourceXXL), page)...)
+	site := NewSite(models.SourceXXL)
+	for page := 1; page <= 2; page++ {
+		releases := GetBangers(site, page)
+		site.addReleases(len(releases))
+		if len(releases) > 0 {
+			checkReleases(t, releases)
+		}
 	}
-	checkReleases(t, all)
+	site.finish()
+	if r := site.result(); r.Error != "" && r.Error != noRoundupsError {
+		t.Errorf("got %+v", r)
+	}
+}
+
+func TestGetOldBangersRoundups(t *testing.T) {
+	const published = "2025-09-05 15:00:00 +0000"
+	site := NewSite(models.SourceXXL)
+	checkReleases(t, getBangersTracks(site, "//www.xxlmag.com/drake-ebk-jaaybo-partyof2-new-hip-hop-songs/", published))
+	checkReleases(t, getBangersAlbums(site, "//www.xxlmag.com/310babii-el-snappo-quin-nfn-hip-hop-projects/", published))
 }
 
 func TestParseXXLArtists(t *testing.T) {
